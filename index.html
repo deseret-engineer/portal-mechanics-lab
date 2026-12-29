@@ -1,0 +1,2609 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Portal Debate · Particle simulator</title>
+    <meta
+      name="description"
+      content="Run a moving portal experiment. Compare three velocity rules using particles, grains and a spring accelerometer."
+    />
+    <style>
+:root {
+  color-scheme: light;
+  --ink: #18273d;
+  --dim: #52657d;
+  --line: #dce4ed;
+  --blue: #155ceb;
+  --pale: #edf4ff;
+  --paper: white;
+  font:
+    14px/1.45 Inter,
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: #f2f5f9;
+  font-variant-numeric: tabular-nums;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+p,
+h1,
+h2,
+h3 {
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  accent-color: var(--blue);
+}
+button,
+select {
+  cursor: pointer;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dim);
+  line-height: 1.35;
+  white-space: nowrap;
+}
+button:hover {
+  color: var(--ink);
+  background: #eff3f8;
+}
+button[aria-pressed='true'] {
+  background: var(--pale);
+  color: #1054d7;
+  border-color: #a5c4ff;
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 3px solid #739ffb;
+  outline-offset: 2px;
+}
+button.primary {
+  color: white;
+  background: var(--blue);
+  border: 1px solid #1553d9;
+}
+button.primary:hover {
+  background: #1046bd;
+}
+button svg {
+  flex: none;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+input[type='range'] {
+  cursor: pointer;
+  margin: 0;
+  min-width: 0;
+  width: 100%;
+  height: 20px;
+  appearance: none;
+  background: transparent;
+  --fill: 0%;
+  --track: linear-gradient(to right, var(--blue) var(--fill), #dee6f0 var(--fill));
+}
+input[type='range']::-webkit-slider-runnable-track {
+  background: var(--track);
+  height: 5px;
+  border-radius: 6px;
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--blue);
+  margin-top: -5px;
+  border: 2px solid white;
+  box-shadow:
+    0 0 0 1px #2159b931,
+    0 1px 4px #0b23483b;
+}
+input[type='range']::-moz-range-track {
+  background: var(--track);
+  height: 5px;
+  border-radius: 6px;
+}
+input[type='range']::-moz-range-thumb {
+  background: var(--blue);
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px #2159b931;
+}
+header {
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+.bar,
+main,
+footer {
+  width: min(1520px, 96%);
+  margin: auto;
+}
+.bar,
+.brand,
+nav,
+.tabrow,
+.transport,
+.player,
+.asideHead,
+.head,
+.graphTitle,
+.dialogHead,
+.dialogActions,
+.stageTools {
+  display: flex;
+  align-items: center;
+}
+.bar,
+.tabrow,
+.asideHead,
+.head,
+.graphTitle,
+.dialogHead {
+  justify-content: space-between;
+}
+.bar {
+  height: 70px;
+}
+.brand {
+  gap: 12px;
+}
+h1 {
+  letter-spacing: -1px;
+  font-size: 22px;
+  font-weight: 760;
+}
+.brand span {
+  padding-left: 16px;
+  margin-left: 4px;
+  border-left: 1px solid var(--line);
+  color: var(--dim);
+}
+nav {
+  gap: 5px;
+}
+nav #save,
+#advanced,
+#compare,
+#track {
+  border: 1px solid #d6dfeb;
+  color: var(--ink);
+}
+#compare[aria-pressed='true'],
+#track[aria-pressed='true'] {
+  color: var(--blue);
+  border-color: #90b5ff;
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 26vw, 380px);
+  gap: 18px;
+  align-items: start;
+  margin-top: 20px;
+}
+.card {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow:
+    0 3px 7px #27497606,
+    0 1px 2px #24456b04;
+  min-width: 0;
+  overflow: hidden;
+}
+.tabrow {
+  gap: 12px;
+  padding: 16px 20px 0;
+}
+.rules {
+  display: flex;
+  gap: 5px;
+}
+.rules button {
+  padding: 7px 12px;
+  font-size: 14px;
+  color: var(--dim);
+  gap: 9px;
+}
+.rules b {
+  font-size: 12px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: #e9eef6;
+  height: 23px;
+  width: 23px;
+  color: #405777;
+}
+.rules [aria-pressed='true'] b {
+  color: white;
+  background: var(--blue);
+}
+.rules [aria-pressed='true'] {
+  color: #104ab6;
+}
+#ruleNote,
+#why {
+  color: var(--dim);
+  font-size: 14px;
+  line-height: 1.55;
+}
+#ruleNote {
+  padding: 10px 22px 14px;
+  min-height: 68px;
+}
+#viewport {
+  position: relative;
+  border-block: 1px solid #dee6ef;
+  background: #f7fafd;
+}
+canvas {
+  width: 100%;
+  display: block;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+#scene {
+  aspect-ratio: 2.12;
+}
+.stageTools {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  box-shadow: 0 2px 4px #1326400a;
+  background: white;
+}
+.stageTools button {
+  padding: 5px 7px;
+  font-size: 12px;
+}
+#progress {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  background: #213a57ed;
+  color: white;
+  font-size: 12px;
+  padding: 5px 12px;
+  border-radius: 16px;
+}
+.transport {
+  padding: 15px 20px;
+  gap: 14px;
+}
+.player {
+  gap: 2px;
+}
+.player button,
+#repeat {
+  padding: 7px;
+}
+#play {
+  width: 39px;
+  height: 39px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+#play svg {
+  fill: currentColor;
+}
+#clock {
+  min-width: 78px;
+  text-align: right;
+  font-weight: 650;
+  font-size: 13px;
+}
+select {
+  border: 1px solid #d6dfeb;
+  background: white;
+  border-radius: 8px;
+  font-size: 13px;
+  padding: 6px 7px;
+  font-weight: 600;
+}
+aside {
+  grid-column: 2;
+  grid-row: 1/3;
+}
+.asideHead,
+.head {
+  padding: 15px 19px 10px;
+}
+h2 {
+  font-size: 18px;
+  letter-spacing: -0.5px;
+  line-height: 1.3;
+}
+.choices,
+.motion {
+  padding: 0 19px 18px;
+}
+.choices h3 {
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--dim);
+  margin: 6px 0 9px;
+}
+#objects,
+#scenarios {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 17px;
+}
+#objects {
+  grid-template-columns: repeat(5, 1fr);
+}
+#scenarios {
+  grid-template-columns: 1fr 1fr;
+  margin: 0;
+  gap: 8px;
+}
+.choices button {
+  border-color: #dbe3ee;
+  color: #394d66;
+  font-weight: 550;
+  padding: 10px 4px;
+  border-radius: 10px;
+  min-width: 0;
+  font-size: 12px;
+}
+#objects button {
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+}
+.choices button[aria-pressed='true'] {
+  border-color: #4c8dff;
+  background: #edf5ff;
+  color: #0f56cc;
+  box-shadow: inset 0 0 0 0.5px #4c8dff;
+}
+.motion {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.knob {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 6px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 570;
+}
+.knob input[type='range'] {
+  grid-column: 1/-1;
+}
+.value {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  background: #f5f7fb;
+  border: 1px solid #e0e6ef;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #52657d;
+}
+.value input {
+  width: 54px;
+  background: none;
+  border: none;
+  text-align: right;
+  color: var(--ink);
+  font-weight: 600;
+  appearance: textfield;
+  padding: 0;
+}
+.value input::-webkit-inner-spin-button {
+  appearance: none;
+}
+#advanced {
+  width: 100%;
+  padding: 10px;
+  margin-top: 2px;
+}
+.analysis {
+  grid-column: 1;
+  padding: 16px 21px 17px;
+}
+.head {
+  padding: 0 0 7px;
+}
+#metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 15px 0 17px;
+  gap: 8px;
+}
+.stat {
+  background: #f4f7fb;
+  border-radius: 10px;
+  padding: 11px 14px;
+  color: var(--dim);
+  font-size: 12px;
+  overflow: hidden;
+}
+.stat strong {
+  display: block;
+  font-size: 21px;
+  color: var(--ink);
+  letter-spacing: -0.5px;
+  margin-top: 3px;
+}
+.stat em {
+  font-style: normal;
+  font-size: 13px;
+  color: var(--dim);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+#probe {
+  border-left: 3px solid #0a9485;
+  background: #edfaf8;
+  padding: 10px 13px;
+  border-radius: 5px;
+  margin: 0 0 15px;
+  line-height: 1.65;
+  font-size: 13px;
+}
+#metric {
+  max-width: 100%;
+}
+#jumps button {
+  color: #1655be;
+  font-size: 12px;
+}
+#graph {
+  height: 140px;
+}
+#graphNote,
+footer {
+  font-size: 12px;
+  color: var(--dim);
+}
+footer {
+  padding: 14px 1px 20px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+footer button {
+  padding: 0;
+  font-size: inherit;
+}
+#message {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 92vw;
+  border-radius: 12px;
+  background: #112441;
+  color: white;
+  padding: 14px 20px;
+  box-shadow: 0 6px 30px #15294425;
+  z-index: 2;
+}
+dialog {
+  padding: 0;
+  border: none;
+  border-radius: 16px;
+  color: var(--ink);
+  width: min(610px, 94vw);
+  max-height: 90dvh;
+}
+dialog::backdrop {
+  background: #15253f70;
+  backdrop-filter: blur(3px);
+}
+.dialogHead,
+.dialogActions {
+  position: sticky;
+  z-index: 1;
+  background: white;
+  padding: 15px 22px;
+  gap: 8px;
+}
+.dialogHead {
+  top: 0;
+  border-bottom: 1px solid var(--line);
+}
+.dialogActions {
+  bottom: 0;
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+.dialogActions button {
+  padding: 10px 17px;
+}
+.copy {
+  padding: 0 24px 24px;
+  color: #465d76;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.copy h3 {
+  font-size: 16px;
+  margin: 20px 0 5px;
+  color: var(--ink);
+}
+.copy li,
+.copy p {
+  margin-bottom: 10px;
+}
+.copy ol {
+  padding-left: 21px;
+}
+#fields {
+  padding: 4px 22px 16px;
+}
+details {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+}
+summary {
+  font-weight: 650;
+  cursor: pointer;
+  padding: 6px 0;
+}
+.option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  font-size: 13px;
+}
+.option input[type='number'] {
+  width: 86px;
+  font-size: 14px;
+}
+.option input[type='checkbox'] {
+  height: 18px;
+  width: 18px;
+}
+.option input[type='color'] {
+  border: 0;
+  background: none;
+}
+.option input:disabled {
+  opacity: 0.45;
+}
+@media (max-width: 1150px) {
+  .transport {
+    gap: 7px;
+    padding: 12px;
+  }
+  .tabrow {
+    padding: 12px 12px 0;
+    gap: 3px;
+  }
+  .rules button {
+    padding: 6px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .choices,
+  .motion {
+    padding-inline: 15px;
+  }
+  main {
+    gap: 12px;
+  }
+}
+@media (max-width: 980px) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 830px;
+  }
+  .bar {
+    max-width: 830px;
+  }
+  .brand span {
+    display: none;
+  }
+  aside {
+    grid-column: 1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .asideHead {
+    grid-column: 1/-1;
+  }
+  .motion {
+    border-top: 0;
+    padding-top: 5px;
+  }
+  .analysis {
+    grid-row: 3;
+  }
+}
+@media (max-width: 660px) {
+  .bar {
+    height: 58px;
+  }
+  h1 {
+    font-size: 18px;
+  }
+  .brand {
+    gap: 5px;
+  }
+  .brand svg {
+    width: 29px;
+  }
+  nav {
+    gap: 0;
+  }
+  nav button {
+    font-size: 0;
+    gap: 0;
+    padding: 7px;
+  }
+  main {
+    margin-top: 10px;
+  }
+  .card {
+    border-radius: 12px;
+  }
+  .tabrow {
+    flex-wrap: wrap;
+    padding: 10px 8px 0;
+  }
+  .rules {
+    gap: 1px;
+  }
+  .rules button {
+    font-size: 11px;
+    padding: 5px;
+    gap: 4px;
+  }
+  .rules b {
+    width: 18px;
+    height: 18px;
+    font-size: 10px;
+  }
+  #compare {
+    font-size: 0;
+    gap: 0;
+    padding: 6px;
+  }
+  #ruleNote {
+    padding: 8px 12px;
+    font-size: 12px;
+    min-height: 60px;
+  }
+  #scene {
+    aspect-ratio: 1.24;
+  }
+  .stageTools {
+    right: 6px;
+    bottom: 6px;
+  }
+  .stageTools button {
+    padding: 3px 4px;
+  }
+  .transport {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 3px;
+    padding: 7px 10px 12px;
+  }
+  #timeline {
+    order: -1;
+    flex: 1 0 100%;
+  }
+  #clock {
+    min-width: 0;
+    font-size: 12px;
+  }
+  .player button,
+  #repeat {
+    padding: 4px;
+  }
+  #play {
+    width: 33px;
+    height: 33px;
+  }
+  #rate {
+    padding: 5px 2px;
+  }
+  aside {
+    display: block;
+  }
+  .choices,
+  .motion {
+    padding-inline: 12px;
+  }
+  .asideHead {
+    padding: 9px 12px 3px;
+  }
+  .choices {
+    padding-bottom: 11px;
+  }
+  .choices button {
+    padding-block: 7px;
+  }
+  #objects {
+    margin-bottom: 10px;
+  }
+  .analysis {
+    padding: 12px;
+  }
+  h2 {
+    font-size: 16px;
+  }
+  #why {
+    font-size: 13px;
+  }
+  #track {
+    font-size: 12px;
+    padding: 6px;
+  }
+  #metrics {
+    gap: 4px;
+  }
+  .stat {
+    padding: 8px;
+    font-size: 11px;
+  }
+  .stat strong {
+    font-size: 16px;
+  }
+  .stat em {
+    font-size: 11px;
+  }
+  .graphTitle {
+    flex-wrap: wrap;
+  }
+  #jumps button {
+    padding: 6px;
+  }
+  #progress {
+    font-size: 10px;
+    left: 42%;
+  }
+}
+#scene {
+  height: auto;
+}
+#viewport.comparing .stageTools {
+  display: none;
+}
+#viewport.comparing canvas {
+  cursor: default;
+}
+#metric {
+  font-size: 13px;
+}
+#probe b {
+  color: #116955;
+}
+#progress:empty {
+  display: none;
+}
+#graphNote {
+  line-height: 1.65;
+}
+.examples {
+  padding: 17px 19px 20px;
+  border-top: 1px solid var(--line);
+}
+.examples h3 {
+  font-size: 15px;
+  letter-spacing: -0.25px;
+}
+.examples p {
+  color: var(--dim);
+  font-size: 12px;
+  margin: 3px 0 11px;
+}
+.examples button {
+  display: flex;
+  width: 100%;
+  gap: 12px;
+  justify-content: initial;
+  text-align: left;
+  background: #f6f8fc;
+  margin-top: 7px;
+  padding: 11px;
+  color: var(--ink);
+}
+.examples button:hover {
+  background: var(--pale);
+}
+.examples svg {
+  color: var(--blue);
+}
+.examples button:nth-of-type(2) svg {
+  color: #ac6600;
+}
+.examples button:nth-of-type(3) svg {
+  color: #108376;
+}
+.examples button span:last-child {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 17px;
+}
+.examples small {
+  display: block;
+  color: var(--dim);
+  margin-top: 3px;
+  font-weight: 450;
+  font-size: 12px;
+}
+#key {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--dim);
+  font-size: 12px;
+  margin: -3px 0 16px;
+}
+#key i {
+  width: 125px;
+  flex-shrink: 1;
+  height: 7px;
+  border-radius: 7px;
+}
+#progress.error {
+  width: 90%;
+  background: #76291f;
+}
+@media (max-width: 980px) {
+  .examples {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+    padding: 12px;
+  }
+  .examples p,
+  .examples small,
+  .examples button span:last-child {
+    display: none;
+  }
+  .examples h3 {
+    grid-column: 1/-1;
+  }
+  .examples button {
+    font-size: 12px;
+    gap: 5px;
+    justify-content: center;
+    padding: 8px;
+    white-space: normal;
+  }
+}
+@media (max-width: 660px) {
+  .examples button {
+    flex-direction: column;
+    text-align: center;
+    font-size: 11px;
+  }
+  .examples h3 {
+    font-size: 13px;
+  }
+  #key {
+    font-size: 10px;
+  }
+  #key i {
+    width: 70px;
+  }
+}
+</style>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <div class="brand">
+          <svg width="40" height="38" viewBox="0 0 40 38" aria-hidden="true">
+            <ellipse
+              cx="13"
+              cy="19"
+              rx="8"
+              ry="16"
+              transform="rotate(24 13 19)"
+              stroke="#ff7b19"
+              fill="none"
+              stroke-width="4"
+            />
+            <ellipse
+              cx="27"
+              cy="19"
+              rx="8"
+              ry="16"
+              transform="rotate(24 27 19)"
+              stroke="#1564f5"
+              fill="none"
+              stroke-width="4"
+            />
+          </svg>
+          <h1>Portal Debate</h1>
+          <span>Particle simulator</span>
+        </div>
+        <nav aria-label="Project">
+          <button id="help" data-icon="help">How it works</button>
+          <button id="load" data-icon="load">Load</button>
+          <button id="save" data-icon="save">Save</button>
+          <input id="upload" type="file" accept=".json,application/json" hidden />
+        </nav>
+      </div>
+    </header>
+    <main>
+      <section class="stage card" aria-label="Experiment">
+        <div class="tabrow">
+          <div class="rules" aria-label="Velocity rule" role="group"></div>
+          <button id="compare" data-icon="compare" aria-pressed="false">Compare</button>
+        </div>
+        <p id="ruleNote"></p>
+        <div id="viewport">
+          <canvas
+            id="scene"
+            width="1100"
+            height="480"
+            aria-label="Particle experiment. Select a particle to follow it."
+          ></canvas>
+          <div class="stageTools">
+            <button id="zoomOut" title="Zoom out" aria-label="Zoom out" data-icon="minus"></button>
+            <button id="zoomHome" title="Fit view">Fit</button>
+            <button id="zoomIn" title="Zoom in" aria-label="Zoom in" data-icon="plus"></button>
+          </div>
+          <div id="progress" hidden></div>
+        </div>
+        <div class="transport">
+          <div class="player">
+            <button
+              id="play"
+              class="primary"
+              aria-label="Pause"
+              title="Play or pause (space)"
+            ></button>
+            <button id="restart" data-icon="restart" aria-label="Restart" title="Restart"></button>
+            <button
+              id="prev"
+              data-icon="prev"
+              aria-label="Previous frame"
+              title="Previous frame (left arrow)"
+            ></button>
+            <button
+              id="next"
+              data-icon="next"
+              aria-label="Next frame"
+              title="Next frame (right arrow)"
+            ></button>
+          </div>
+          <input
+            type="range"
+            id="timeline"
+            aria-label="Simulation time"
+            min="0"
+            max="152"
+            value="0"
+          />
+          <output id="clock">0.00 ms</output>
+          <select id="rate" aria-label="Playback speed">
+            <option value=".1">0.1×</option>
+            <option value=".25">0.25×</option>
+            <option value=".5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+          </select>
+          <button
+            id="repeat"
+            data-icon="loop"
+            title="Loop playback"
+            aria-label="Loop playback"
+            aria-pressed="true"
+          ></button>
+        </div>
+      </section>
+      <aside class="card">
+        <div class="asideHead">
+          <h2>Experiment</h2>
+          <button id="reset" data-icon="reset">Reset</button>
+        </div>
+        <div class="choices">
+          <h3>Object</h3>
+          <div id="objects" role="group" aria-label="Object"></div>
+          <h3>Scenario</h3>
+          <div id="scenarios" role="group" aria-label="Scenario"></div>
+        </div>
+        <div class="motion">
+          <div id="basic"></div>
+          <button id="advanced" data-icon="sliders">More settings</button>
+        </div>
+        <section class="examples" aria-label="Example runs">
+          <h3>Try a setup</h3>
+          <p>Start a new run with preset settings.</p>
+          <button data-demo="can">
+            <span><b>Crush a can</b><small>B · Watch the walls buckle</small></span>
+          </button>
+          <button data-demo="sand">
+            <span><b>Sand on the Moon</b><small>B · Follow the air stream</small></span>
+          </button>
+          <button data-demo="sensor">
+            <span><b>Measure a sudden stop</b><small>C · See the spring oscillate</small></span>
+          </button>
+        </section>
+      </aside>
+      <section class="analysis card" aria-label="Experiment analysis">
+        <div class="head">
+          <h2 id="analysisTitle">What’s happening?</h2>
+          <button id="track" data-icon="target">Track a particle</button>
+        </div>
+        <p id="why"></p>
+        <div id="metrics"></div>
+        <div id="key"><span>Undeformed</span><i></i><span id="hotEnd"></span></div>
+        <div id="probe" hidden></div>
+        <div class="graphTitle">
+          <select id="metric" aria-label="Measurement"></select>
+          <div id="jumps">
+            <button id="first">First crossing</button><button id="last">Last crossing</button>
+          </div>
+        </div>
+        <canvas
+          id="graph"
+          width="980"
+          height="150"
+          aria-label="Click the graph to move through the run"
+        ></canvas>
+        <p id="graphNote"></p>
+      </section>
+    </main>
+    <footer>
+      Illustrative 2D model <span>·</span> <button id="notes">Assumptions and limits</button>
+    </footer>
+    <div id="message" role="status" hidden></div>
+    <dialog id="settings">
+      <div class="dialogHead">
+        <h2>More settings</h2>
+        <button data-icon="close" aria-label="Close settings" class="close"></button>
+      </div>
+      <form id="editor">
+        <div id="fields"></div>
+        <div class="dialogActions">
+          <button type="button" class="close">Cancel</button
+          ><button class="primary" type="submit">Apply changes</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="guide">
+      <div class="dialogHead">
+        <h2>How it works</h2>
+        <button data-icon="close" aria-label="Close help" class="close"></button>
+      </div>
+      <div class="copy">
+        <h3>What should a moving portal do?</h3>
+        <p>
+          Watch the orange opening sweep over a resting square. Does the square come out still, or
+          does it launch? Use <b>Compare</b> to try the same experiment under three different
+          assumptions.
+        </p>
+        <ol>
+          <li>
+            <b>A · Platform.</b> Each particle keeps its velocity in the original room. A particle
+            moving down before crossing still moves down immediately afterward.
+          </li>
+          <li>
+            <b>B · Object.</b> The portal rotates the entire velocity field into the new frame. A
+            common boost changes the motion of the group while preserving differences in velocity
+            between its parts in their rotated coordinates.
+          </li>
+          <li>
+            <b>C · Blue exit.</b> Every crossing particle immediately matches the blue portal’s
+            velocity. Set <b>Blue portal slide</b> to 30 m/s to distinguish this from A for a
+            resting particle.
+          </li>
+        </ol>
+        <h3>Experiments to try</h3>
+        <p>
+          Choose <b>Can + Crush plate</b> in B to see the walls fold. Try
+          <b>Sand + Moon portal</b> for loose grains in a stream of air, or
+          <b>Sensor + Floor launch</b> in C for a sudden stop. A spring measures acceleration along
+          one axis. The orange mass can keep moving after the housing stops.
+        </p>
+        <p>
+          Click a particle to see its velocity just before and after crossing. Click the graph to
+          jump to a time. Use Space to play or pause and the arrow keys to move one frame. Save and
+          Load use local JSON files.
+        </p>
+        <h3>Model limits</h3>
+        <p>
+          These are hypothetical rules, not established physics. Bonds connect neighboring particles
+          even across the opening. They can change velocity immediately after transfer. Colors
+          estimate permanent bond deformation, not calibrated material stress. The can is a thin 2D
+          section. Sand uses frictional disk contacts. Only the crush plate blocks the outgoing
+          object.
+        </p>
+        <p>
+          The portals are unlimited planes. Each particle crosses once. Negative outward motion can
+          take it behind the blue plane. The Moon scene models drag toward an air stream and reduced
+          exit gravity, without a fluid solver. The sensor crosses as a single housing with a
+          spring, damping and travel stops.
+        </p>
+        <p>
+          The view fits typical runs. Extreme settings can cause overlap, transport outside the view
+          or slow calculations. Turn down the zoom or shorten simulated time if needed. The playback
+          clock can wait for the first calculation to finish.
+        </p>
+      </div>
+    </dialog>
+    <script type="module">
+const WORKER_SOURCE="// World axes: +x right, +y up. Only the last viewport conversion flips y.\n// Both sides use local coordinates [along the opening, through the opening].\nfunction geometry(p) {\n  const sweep = ['press', 'plate'].includes(p.scene) ? p.speed : 0;\n  const direction = p.scene === 'floor' ? -1 : 1;\n  const sin = Math.sin((p.angle * Math.PI) / 180),\n    cos = Math.cos((p.angle * Math.PI) / 180);\n  const height = p.size + p.gap;\n  const entry = (time) => direction * Math.max(0, height - sweep * time);\n  const source = (x, z, t) => [x, entry(t) + direction * z];\n  const destination = (x, z, t) => [\n    (x + p.slide * t) * sin + z * cos,\n    -(x + p.slide * t) * cos + z * sin,\n  ];\n  const incoming = (u, v) => [u, direction * (v - sweep)];\n  const outgoing = (u, v) => [(u + p.slide) * sin + v * cos, -(u + p.slide) * cos + v * sin];\n  function cross(u, v) {\n    if (p.rule === 'B') return [u, v];\n    if (p.rule === 'C') return [0, 0];\n    const [vx, vy] = incoming(u, v);\n    return [vx * sin - vy * cos - p.slide, vx * cos + vy * sin];\n  }\n  return {\n    sweep,\n    direction,\n    sin,\n    cos,\n    height,\n    entry,\n    source,\n    destination,\n    incoming,\n    outgoing,\n    cross,\n  };\n}\n\nfunction plan(p) {\n  const sensor = p.object === 'sensor';\n  const L = p.size,\n    h = L / p.resolution;\n  const extra = p.scene === 'plate' ? L * 0.7 + p.stop : L * 1.525;\n  const flight = (L + p.gap + extra) / p.speed;\n  const air = p.scene === 'moon' ? 1 / p.air : 0;\n  const response = sensor ? Math.min(3, 900 / p.spring) : 0;\n  const duration = p.fit ? Math.min(100, flight + air + response) : p.duration;\n  const frames = p.samples;\n  const interval = duration / (frames - 1);\n  const rate = sensor\n    ? Math.max(p.spring * 0.13, (p.speed / L) * 100, 10)\n    : (p.stiffness + p.speed + Math.abs(p.slide) + p.gravity * duration * 0.001) / (h * p.steps);\n  const iterations = Math.max(1, Math.ceil(rate * interval));\n  return { h, frames, interval, duration, iterations, dt: interval / iterations };\n}\n\n// Build compact arrays. The row index increases away from the entrance.\n// The can narrows near the rim and has a small opening in its lid.\nfunction particles(p, h) {\n  const n = p.resolution;\n  const x = [],\n    z = [],\n    from = [],\n    to = [],\n    length = [],\n    diagonal = [];\n  const cells = new Int32Array(n * n).fill(-1);\n  const sand = p.object === 'sand',\n    can = p.object === 'can',\n    sensor = p.object === 'sensor';\n  if (sensor) {\n    x.push(0);\n    z.push(-p.gap - p.size / 2);\n  }\n  for (let r = 0; !sensor && r < n; r++) {\n    const y = r / (n - 1);\n    const width = 0.27 - 0.048 * Math.max(0, 1 - y * 10) - 0.035 * Math.max(0, y * 12 - 11);\n    const edge = Math.round(n * width);\n    for (let col = 0; col < n; col++) {\n      const a = col + 0.5 - n / 2;\n      const rim = Math.max(1, Math.min(p.shell, Math.floor(n / 7)));\n      if (\n        p.object === 'tube' &&\n        Math.min(r, n - 1 - r, col, n - 1 - col) >= Math.min(p.wall, Math.floor((n - 1) / 2))\n      )\n        continue;\n      if (can) {\n        const lip = r < rim && (a <= 0 || a > n * 0.13);\n        if (Math.abs(a) >= edge || (Math.abs(a) < edge - rim && !lip && n - 1 - r >= rim)) continue;\n      }\n      if (sand && Math.abs(a) > n / 2 - (n - r - 1) * 1.28) continue;\n      const i = x.length;\n      const shift = sand\n        ? (r % 2) * 0.5 - 0.25 + 0.018 * Math.sin(i * 41)\n        : can\n          ? 0.15 * Math.sin(y * 12)\n          : 0;\n      x.push(h * (a + shift));\n      z.push(-p.size - p.gap + h * (0.5 + (n - 1 - r) * (sand ? 0.87 : 1)));\n      if (sand) continue;\n      const cell = r * n + col;\n      cells[cell] = i;\n      function add(pos, diag) {\n        const j = cells[pos];\n        if (j < 0 || j === undefined) return;\n        from.push(i);\n        to.push(j);\n        length.push(Math.hypot(x[i] - x[j], z[i] - z[j]));\n        diagonal.push(+diag);\n      }\n      if (col > 0) add(cell - 1, false);\n      if (r > 0) {\n        add(cell - n, false);\n        if (col > 0) add(cell - n - 1, true);\n        if (col < n - 1) add(cell - n + 1, true);\n      }\n    }\n  }\n  return {\n    x: Float64Array.from(x),\n    z: Float64Array.from(z),\n    from: Int32Array.from(from),\n    to: Int32Array.from(to),\n    length: Float64Array.from(length),\n    diagonal: Uint8Array.from(diagonal),\n  };\n}\n\n// Each disk is inserted after collisions with earlier disks in adjacent cells.\n// Equal and opposite forces give frictional, non-bonded grain and shell contact.\nfunction diskForces(count, h, k, c, mu) {\n  const head = new Int32Array(65536),\n    next = new Int32Array(count);\n  return function collide(x, z, u, v, fx, fz) {\n    head.fill(-1);\n    for (let i = 0; i < count; i++) {\n      const cx = Math.floor(x[i] / h),\n        cy = Math.floor(z[i] / h);\n      for (let a = cx - 1; a <= cx + 1; a++)\n        for (let b = cy - 1; b <= cy + 1; b++) {\n          for (let j = head[(a * 331 + b) & 65535]; j !== -1; j = next[j]) {\n            const dx = x[j] - x[i],\n              dz = z[j] - z[i],\n              squared = dx * dx + dz * dz;\n            if (squared >= h * h) continue;\n            const d = Math.sqrt(squared) || 1e-9,\n              nx = dx / d,\n              nz = dz / d;\n            const du = u[j] - u[i],\n              dv = v[j] - v[i];\n            const pressure = Math.max(0, k * (h - d) - c * (du * nx + dv * nz));\n            const shear = Math.max(\n              -mu * pressure,\n              Math.min(mu * pressure, c * (dv * nx - du * nz)),\n            );\n            const px = pressure * nx + shear * nz,\n              pz = pressure * nz - shear * nx;\n            fx[i] -= px;\n            fz[i] -= pz;\n            fx[j] += px;\n            fz[j] += pz;\n          }\n        }\n      const key = (cx * 331 + cy) & 65535;\n      next[i] = head[key];\n      head[key] = i;\n    }\n  };\n}\n\n\n\n\n// Millimetres, milliseconds, unit particle masses. 1 mm/ms = 1 m/s.\n// Springs across the seam are evaluated on the unfolded portal plane.\nfunction simulation(p) {\n  const axes = geometry(p),\n    timing = plan(p);\n  const { dt, h, frames, iterations, interval } = timing;\n  const { x, z, from, to, length, diagonal } = particles(p, h);\n  const n = x.length,\n    rest = length.slice();\n  const u = new Float64Array(n),\n    v = u.slice(),\n    fx = u.slice(),\n    fz = u.slice(),\n    strain = u.slice();\n  const transferred = new Uint8Array(n);\n  const sand = p.object === 'sand',\n    sensor = p.object === 'sensor',\n    moon = p.scene === 'moon';\n  const impact = p.scene === 'plate',\n    massTravel = (p.travel * p.size) / 100;\n  const omega = (Math.PI * 2 * p.spring) / 1000;\n  const wave = p.stiffness / h,\n    k = wave * wave,\n    c = p.drag * wave;\n  const collide = sand || p.object === 'can' ? diskForces(n, h, k, c, sand ? p.friction : 0) : null;\n  const yieldRatio = p.yieldAt / 100,\n    plastic = Math.min(1, p.flow * dt);\n  const minRatio = p.minLength / 100,\n    maxRatio = p.maxLength / 100;\n  const sourceGravity = -axes.direction * 0.001 * p.gravity;\n  const exitGravity = -0.001 * (moon ? p.moonG : p.gravity);\n  const radius = sensor ? p.size * 0.5 : h * 0.5;\n  const barrier = sensor ? Math.max(p.stop, radius) - radius : Math.max(0, p.stop - radius);\n  const airResponse = 1 - Math.exp(-p.air * dt);\n  let elapsed = 0,\n    offset = 0,\n    relative = 0,\n    hit = false,\n    clipped = false,\n    total = 0,\n    frame = 0;\n  v.fill(moon ? 0 : p.speed);\n\n  function internalForces() {\n    fx.fill(0);\n    fz.fill(0);\n    if (collide) collide(x, z, u, v, fx, fz);\n    for (let e = 0; e < from.length; e++) {\n      const i = from[e],\n        j = to[e],\n        dx = x[j] - x[i],\n        dz = z[j] - z[i];\n      const d = Math.sqrt(dx * dx + dz * dz) || 1e-12,\n        l = rest[e],\n        dl = d - l;\n      const extra = Math.abs(dl) - l * yieldRatio;\n      if (extra > 0 && plastic) {\n        const relaxed = l + Math.sign(dl) * extra * plastic;\n        rest[e] = Math.min(maxRatio * length[e], Math.max(minRatio * length[e], relaxed));\n        const deformation = Math.abs(rest[e] - l) / (8 * length[e]);\n        strain[i] += deformation;\n        strain[j] += deformation;\n      }\n      const rate = ((u[j] - u[i]) * dx + (v[j] - v[i]) * dz) / d;\n      const force = ((k * dl + c * rate) * (diagonal[e] ? p.shear : 1)) / d;\n      fx[i] += force * dx;\n      fx[j] -= force * dx;\n      fz[i] += force * dz;\n      fz[j] -= force * dz;\n    }\n  }\n\n  function integrate(events) {\n    elapsed += dt;\n    internalForces();\n    const floor = axes.sweep * elapsed - axes.height + radius;\n    for (let i = 0; i < n; i++) {\n      const outside = transferred[i];\n      const gravity = outside ? exitGravity * axes.sin : sourceGravity;\n      // A spring measures non-gravitational acceleration of the casing.\n      let freeVelocity = v[i] + gravity * dt;\n      u[i] += dt * (fx[i] - (outside ? exitGravity * axes.cos : 0));\n      v[i] = freeVelocity + dt * fz[i];\n      if (!outside && moon) v[i] += (p.speed - v[i]) * airResponse;\n      x[i] += dt * u[i];\n      z[i] += dt * v[i];\n      if (!outside && (axes.sweep || moon) && z[i] < floor) {\n        z[i] = floor;\n        v[i] = Math.max(axes.sweep, v[i]);\n        if (sand) u[i] *= Math.max(0, 1 - p.friction * c * dt);\n      }\n      if (!outside && z[i] >= 0) {\n        const before = axes.incoming(u[i], v[i]);\n        const normalIn = v[i];\n        [u[i], v[i]] = axes.cross(u[i], v[i]);\n        const after = axes.outgoing(u[i], v[i]);\n        if (sensor && p.rule !== 'B') {\n          freeVelocity = before[0] * axes.cos + before[1] * axes.sin + (freeVelocity - normalIn);\n        }\n        // A transfer is a single event, even for a negative outgoing normal.\n        transferred[i] = 1;\n        total++;\n        events.push({ i, time: elapsed, before, after, normalIn, normalOut: v[i] });\n      }\n      if (impact && transferred[i] && z[i] >= barrier) {\n        hit = true;\n        z[i] = barrier;\n        v[i] = Math.min(0, v[i]);\n        if (sand) u[i] *= Math.max(0, 1 - p.friction * c * dt);\n      }\n      if (sensor) {\n        relative +=\n          freeVelocity - v[i] - dt * (omega * omega * offset + 2 * p.damping * omega * relative);\n        offset += dt * relative;\n        if (Math.abs(offset) > massTravel) {\n          clipped = true;\n          relative = 0;\n          offset = Math.sign(offset) * massTravel;\n        }\n      }\n    }\n  }\n\n  function sample() {\n    if (frame >= frames) return null;\n    const events = [];\n    if (frame > 0) for (let j = 0; j < iterations; j++) integrate(events);\n    const t = frame * interval;\n    const data = new Float32Array(n * 4);\n    let peak = 0,\n      sumU = 0,\n      sumV = 0,\n      minX = Infinity,\n      maxX = -Infinity;\n    for (let i = 0; i < n; i++) {\n      if (!Number.isFinite(x[i] + z[i] + u[i] + v[i]) || Math.abs(x[i]) + Math.abs(z[i]) > 1e7)\n        throw Error('The simulation diverged. Reduce the speed or the solver safety factor.');\n      const index = i * 4;\n      data[index] = x[i];\n      data[index + 1] = z[i];\n      data[index + 2] = strain[i];\n      data[index + 3] = transferred[i];\n      peak = Math.max(peak, strain[i]);\n      minX = Math.min(minX, x[i]);\n      maxX = Math.max(maxX, x[i]);\n      if (transferred[i]) {\n        sumU += u[i];\n        sumV += v[i];\n      }\n    }\n    const normal = total ? sumV / total : 0;\n    const speed = total ? Math.hypot(sumU / total + p.slide, normal) : 0;\n    return {\n      frame: frame++,\n      t,\n      events,\n      data,\n      total,\n      normal,\n      speed,\n      peak,\n      width: maxX - minX + h,\n      offset,\n      reading: -offset * omega * omega * 1000,\n      hit,\n      clipped,\n    };\n  }\n  return { sample, n, timing };\n}\n\n\n\nself.onmessage = ({ data: settings }) => {\n  try {\n    const run = simulation(settings);\n    const cost = run.n * run.timing.iterations * run.timing.frames;\n    if (cost > 400000000)\n      throw Error(\n        'This combination requires too many steps. Shorten simulated time, increase speed with automatic timing, or use fewer particles.',\n      );\n    let f;\n    while ((f = run.sample())) {\n      self.postMessage(f, [f.data.buffer]);\n    }\n  } catch (error) {\n    self.postMessage({ error: error.message });\n  }\n};\n";
+const bodies = {
+  solid: 'Square',
+  tube: 'Tube',
+  can: 'Can',
+  sand: 'Sand',
+  sensor: 'Sensor',
+};
+const setups = {
+  press: 'Moving press',
+  floor: 'Floor launch',
+  plate: 'Crush plate',
+  moon: 'Moon portal',
+};
+const rules = {
+  A: [
+    'Platform',
+    'Keep the same speed and direction in the original platform frame. A resting particle stays at rest at the instant it crosses.',
+  ],
+  B: [
+    'Object',
+    'Preserve relative velocities within the object’s system. The exit turns the motion of all the parts together, including the approach speed of the entrance.',
+  ],
+  C: [
+    'Blue exit',
+    'Start at rest relative to the blue portal. If it slides, each particle leaves with that same sideways velocity.',
+  ],
+};
+// Label, unit, default, minimum, maximum, increment
+const controls = {
+  speed: ['Press speed', 'm/s', 125, 1, 2000, 1],
+  angle: ['Exit angle', '°', 45, 0, 90, 1],
+  slide: ['Blue portal slide', 'm/s', 0, -250, 250, 1],
+  loop: ['Loop length', 's', 4.6, 0.5, 120, 0.1],
+  hold: ['Hold at end', '%', 5, 0, 90, 1],
+  size: ['Side length', 'mm', 200, 50, 500, 1],
+  resolution: ['Particles per side', '', 80, 12, 160, 1],
+  wall: ['Wall thickness', 'rows', 4, 1, 60, 1],
+  shell: ['Can wall', 'rows', 2, 1, 6, 1],
+  gap: ['Starting gap', 'mm', 65, 0, 400, 1],
+  gravity: ['Gravity', 'm/s²', 9.81, 0, 10000, 0.01],
+  moonG: ['Lunar gravity', 'm/s²', 1.62, 0, 100, 0.01],
+  air: ['Air response', '/ms', 0.8, 0.01, 10, 0.01],
+  stop: ['Plate distance', 'mm', 100, 10, 1500, 1],
+  friction: ['Grain friction', '', 0.45, 0, 2, 0.01],
+  spring: ['Spring frequency', 'Hz', 450, 20, 5000, 1],
+  damping: ['Spring damping ratio', '', 0.14, 0, 2, 0.01],
+  travel: ['Mass travel', '%', 29, 5, 35, 1],
+  stiffness: ['Elastic wave speed', 'm/s', 420, 100, 2000, 10],
+  drag: ['Bond damping', '', 0.32, 0, 0.6, 0.01],
+  shear: ['Diagonal stiffness', '', 1, 0, 1, 0.01],
+  yieldAt: ['Yield strain', '%', 2.5, 0, 100, 0.1],
+  flow: ['Permanent deformation rate', '/ms', 120, 0, 600, 1],
+  minLength: ['Min. rest length', '%', 55, 10, 100, 1],
+  maxLength: ['Max. rest length', '%', 160, 100, 400, 1],
+  duration: ['Simulated time', 'ms', 4.56, 0.01, 100, 0.001],
+  steps: ['Solver safety factor', '', 0.25, 0.08, 0.28, 0.01],
+  samples: ['Frames per run', '', 153, 40, 300, 1],
+  radius: ['Particle diameter', '%', 98, 40, 175, 1],
+  scale: ['Strain scale', '%', 24, 1, 100, 1],
+  zoom: ['Magnification', '×', 1, 0.5, 2, 0.05],
+};
+const defaults = {
+  object: 'solid',
+  scene: 'press',
+  rule: 'A',
+  fit: true,
+  repeat: true,
+  heat: true,
+  arrows: true,
+  cool: '#416483',
+  hot: '#db392b',
+  orange: '#ff801e',
+  blue: '#1469fc',
+  grid: true,
+  ...Object.fromEntries(Object.entries(controls).map(([k, v]) => [k, v[2]])),
+};
+function validate(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    throw Error('Select a Portal Debate settings file.');
+  const out = {};
+  for (const [k, base] of Object.entries(defaults)) {
+    const value = input[k],
+      spec = controls[k];
+    const options = { object: bodies, scene: setups, rule: rules }[k];
+    const invalid =
+      typeof value !== typeof base ||
+      (options && !Object.hasOwn(options, value)) ||
+      (spec &&
+        (!Number.isFinite(value) ||
+          value < spec[3] ||
+          value > spec[4] ||
+          (spec[5] === 1 && !Number.isInteger(value)))) ||
+      (typeof base === 'string' && !options && !/^#[0-9a-f]{6}$/i.test(value));
+    if (invalid) throw Error('Invalid setting: ' + k);
+    out[k] = value;
+  }
+  return out;
+}
+
+// World axes: +x right, +y up. Only the last viewport conversion flips y.
+// Both sides use local coordinates [along the opening, through the opening].
+function geometry(p) {
+  const sweep = ['press', 'plate'].includes(p.scene) ? p.speed : 0;
+  const direction = p.scene === 'floor' ? -1 : 1;
+  const sin = Math.sin((p.angle * Math.PI) / 180),
+    cos = Math.cos((p.angle * Math.PI) / 180);
+  const height = p.size + p.gap;
+  const entry = (time) => direction * Math.max(0, height - sweep * time);
+  const source = (x, z, t) => [x, entry(t) + direction * z];
+  const destination = (x, z, t) => [
+    (x + p.slide * t) * sin + z * cos,
+    -(x + p.slide * t) * cos + z * sin,
+  ];
+  const incoming = (u, v) => [u, direction * (v - sweep)];
+  const outgoing = (u, v) => [(u + p.slide) * sin + v * cos, -(u + p.slide) * cos + v * sin];
+  function cross(u, v) {
+    if (p.rule === 'B') return [u, v];
+    if (p.rule === 'C') return [0, 0];
+    const [vx, vy] = incoming(u, v);
+    return [vx * sin - vy * cos - p.slide, vx * cos + vy * sin];
+  }
+  return {
+    sweep,
+    direction,
+    sin,
+    cos,
+    height,
+    entry,
+    source,
+    destination,
+    incoming,
+    outgoing,
+    cross,
+  };
+}
+
+function plan(p) {
+  const sensor = p.object === 'sensor';
+  const L = p.size,
+    h = L / p.resolution;
+  const extra = p.scene === 'plate' ? L * 0.7 + p.stop : L * 1.525;
+  const flight = (L + p.gap + extra) / p.speed;
+  const air = p.scene === 'moon' ? 1 / p.air : 0;
+  const response = sensor ? Math.min(3, 900 / p.spring) : 0;
+  const duration = p.fit ? Math.min(100, flight + air + response) : p.duration;
+  const frames = p.samples;
+  const interval = duration / (frames - 1);
+  const rate = sensor
+    ? Math.max(p.spring * 0.13, (p.speed / L) * 100, 10)
+    : (p.stiffness + p.speed + Math.abs(p.slide) + p.gravity * duration * 0.001) / (h * p.steps);
+  const iterations = Math.max(1, Math.ceil(rate * interval));
+  return { h, frames, interval, duration, iterations, dt: interval / iterations };
+}
+
+
+
+// A canvas pixel represents a CSS pixel, also on high-density displays.
+function surface(canvas) {
+  const w = canvas.clientWidth,
+    h = canvas.clientHeight;
+  const density = Math.min(2, window.devicePixelRatio || 1);
+  if (canvas.width !== Math.round(w * density) || canvas.height !== Math.round(h * density)) {
+    canvas.width = Math.round(w * density);
+    canvas.height = Math.round(h * density);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(density, 0, 0, density, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+
+function layout(p, w, h, comparison = false) {
+  const a = geometry(p),
+    small = w < 600,
+    L = p.size;
+  const divider = w * 0.433,
+    baseline = h * 0.816;
+  const k = Math.min((divider * 0.635) / L, (h * 0.55) / (L + p.gap)) * p.zoom;
+  const time = plan(p).duration;
+  const mobile = small && comparison;
+  const start = comparison ? 0 : divider;
+  const width = comparison ? w / 3 : w - divider;
+  const pad = small ? 32 : 42;
+  const depth = p.scene === 'plate' ? p.stop : Math.max(L, Math.min(3 * L, time * p.speed - p.gap));
+  const back = p.scene === 'floor' && p.rule === 'A';
+  const tangent = L * 0.8 + Math.abs(p.slide) * time * 0.5;
+  const far = back ? L * 0.5 : depth,
+    near = back ? -depth : -L * 0.08;
+  const span = far - near;
+  const sx = 2 * tangent * a.sin + span * a.cos,
+    sy = 2 * tangent * a.cos + span * a.sin;
+  const q = Math.min((0.9 * width) / sx, ((h - 2 * pad) * 0.94) / sy) * p.zoom;
+  const source = (x, z, t) => {
+    const [right, up] = a.source(x, z, t);
+    const origin = p.scene === 'floor' ? h * 0.19 : baseline;
+    return [divider * 0.5 + right * k, origin - up * k];
+  };
+  const dest = (x, z, t) => {
+    const [right, up] = a.destination(x, z, t);
+    const along = p.slide * time * 0.5;
+    return [
+      start + width * 0.5 + q * (right - (far + near) * 0.5 * a.cos - along * a.sin),
+      h * (mobile ? 0.53 : 0.512) - q * (up - (far + near) * 0.5 * a.sin + along * a.cos),
+    ];
+  };
+  return { source, dest, k, q, divider, width, start, small };
+}
+
+function painter(ctx) {
+  function box(x, y, w, h, fill, r = 0, border) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (border) {
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+  function line(x, y, X, Y, color, width = 1) {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(X, Y);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+  function polygon(points, fill) {
+    ctx.beginPath();
+    for (const [x, y] of points) ctx.lineTo(x, y);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  function dot(x, y, r, color) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  function text(str, x, y, size = 12, color = '#4c6078', weight = 600, align = 'left') {
+    ctx.font = weight + ' ' + size + 'px system-ui,sans-serif';
+    ctx.fillStyle = color;
+    ctx.textAlign = align;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(str, x, y);
+  }
+  function arrow(x, y, dx, dy, color) {
+    const len = Math.hypot(dx, dy);
+    if (len < 2) return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.atan2(dy, dx));
+    line(0, 0, len - 5, 0, color, 1.7);
+    polygon(
+      [
+        [len, 0],
+        [len - 8, -4],
+        [len - 8, 4],
+      ],
+      color,
+    );
+    ctx.restore();
+  }
+  return { box, line, polygon, dot, text, arrow };
+}
+
+function palette(p) {
+  const rgb = (hex) => [1, 3, 5].map((k) => Number.parseInt(hex.slice(k, k + 2), 16));
+  const colors = [rgb(p.cool), [241, 175, 55], rgb(p.hot)];
+  return Array.from({ length: 101 }, (_, i) => {
+    const j = i >= 50 ? 1 : 0;
+    return (
+      'rgb(' +
+      colors[j].map((a, k) => Math.round(a + (colors[j + 1][k] - a) * (i / 50 - j))).join(',') +
+      ')'
+    );
+  });
+}
+
+function renderScene(canvas, p, runs, index, compare, selection) {
+  const { ctx, w, h } = surface(canvas),
+    { box, line, polygon, dot, text, arrow } = painter(ctx);
+  const { small, divider } = layout(p, w, h, compare);
+  const rim = small ? 10 : 18,
+    font = small ? 10 : 12;
+  const ink = '#233955',
+    cloud = '#c4d2e2',
+    steel = '#495d77';
+  const colors = palette(p),
+    hits = [];
+  box(0, 0, w, h, '#f8fafd');
+  if (p.grid) {
+    const spacing = small ? 17 : 24;
+    for (let j = spacing / 2; j < h; j += spacing)
+      for (let i = spacing / 2; i < w; i += spacing) dot(i, j, 0.75, '#d4deeb');
+  }
+  function badge(x, label, color, light = false) {
+    dot(x + 4, 21, 4, color);
+    text(label, x + 15, 21, font, light ? '#e9f2ff' : ink, 650);
+  }
+  function portal(half, color) {
+    box(-half - 4, 0, 2 * half + 8, 10, ink, 3);
+    box(-half, 1, half * 2, 4, steel, 2);
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 8;
+    box(-half, -3, half * 2, 6, color, 3);
+    ctx.restore();
+    box(-half + 3, -1, half * 2 - 6, 1.5, '#ffffffa8', 1);
+  }
+  function entrance(view, t) {
+    const { source, k } = view;
+    const [cx, py] = source(0, 0, t),
+      foot = h * 0.816;
+    const L = p.size * k,
+      half = Math.min(divider * 0.44, 0.744 * L);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, divider, h);
+    ctx.clip();
+    const floor = p.scene === 'floor',
+      moon = p.scene === 'moon';
+    if (!floor) {
+      box(cx - L * 0.2, foot, L * 0.4, h - foot, cloud, 0, steel);
+      box(cx - L * 0.15, foot, L * 0.06, h - foot, '#e5edf6');
+      box(cx - half, foot, half * 2, Math.max(12, L * 0.095), steel, 3, ink);
+      line(cx - half + 3, foot + 4, cx + half - 3, foot + 4, '#a5b9d0', 2);
+      for (const d of [-1, 1]) dot(cx + d * (half - 9), foot + 9, 2, '#233851');
+    }
+    if (moon) {
+      for (let i = 0; i < 44; i++) {
+        const x = cx + Math.sin(23 * i) * half;
+        const y = foot - ((i * 39 + p.speed * t * k) % (foot - py));
+        line(x, y, x, Math.max(py, y - 13), '#90bbdf', 1.3);
+      }
+      if (p.arrows) arrow(cx - half - 6, foot - L * 0.21, 0, -L * 0.24, steel);
+    } else if (!floor) {
+      const top = small ? 34 : 40;
+      const rw = L * 0.15;
+      box(cx - rw * 0.5, top, rw, Math.max(0, py - top - 8), '#93a7c2', 2, ink);
+      box(cx - rw * 0.31, top, rw * 0.24, Math.max(0, py - top - 9), '#e3edf7');
+      const cap = Math.min(h * 0.097, py - top - 17);
+      if (cap > 4) {
+        box(cx - rw, top, rw * 2, cap, '#ad392f', 4, '#792d29');
+        box(cx - rw * 0.72, top + 3, rw * 0.2, cap - 6, '#d46755', 1);
+      }
+      box(cx - half - 4, py - 17, 2 * half + 8, 10, '#bacadd', 2, ink);
+      if (p.arrows && py < foot - 0.01) {
+        const ax = cx + half * 0.77,
+          ay = Math.max(36, py - h * 0.184);
+        arrow(ax, ay, 0, h * 0.09, ink);
+        if (!small) text(p.speed + ' m/s', ax - 9, ay + 9, 11, ink, 600, 'right');
+      }
+    } else if (p.arrows) arrow(cx - half, py - L - p.gap * k, 0, L * 0.28, steel);
+    ctx.translate(cx, py);
+    if (!floor) ctx.rotate(Math.PI);
+    portal(half, p.orange);
+    ctx.restore();
+    badge(rim, moon ? 'Air stream' : floor ? 'Floor' : 'Entrance', p.orange);
+  }
+  function exitSide(view, config, F) {
+    const { dest, q } = view,
+      t = F.t;
+    const [cx, cy] = dest(0, 0, t),
+      angle = (config.angle * Math.PI) / 180;
+    const half = p.size * q * 0.75,
+      moon = p.scene === 'moon';
+    if (moon) {
+      box(view.start, 0, view.width, h, '#101e34');
+      for (let i = 0; i < 115; i++)
+        dot(
+          view.start + (view.width * ((i * 67) % 127)) / 127,
+          (((i * 59) % 119) / 119) * h,
+          0.45 + (i % 5) * 0.16,
+          '#b6d0ed',
+        );
+      const ex = view.start + view.width * 0.855,
+        ey = h * 0.18,
+        r = Math.min(view.width * 0.085, 30);
+      dot(ex, ey, r, '#77c0f6');
+      dot(ex + r * 0.22, ey - r * 0.13, r * 0.88, '#2560a8');
+      polygon(
+        [
+          [ex - r * 0.87, ey - r * 0.15],
+          [ex - r * 0.35, ey - r * 0.8],
+          [ex + r * 0.14, ey - r * 0.46],
+          [ex - r * 0.17, ey],
+          [ex - r * 0.26, ey + r * 0.52],
+        ],
+        '#9bd8cc',
+      );
+      if (p.angle === 90) {
+        const base = cy + 7;
+        polygon(
+          [
+            [view.start, base - 2],
+            [cx - half, base],
+            [cx + half, base],
+            [view.start + view.width, base - 12],
+            [view.start + view.width, h],
+            [view.start, h],
+          ],
+          '#8798af',
+        );
+        for (let i = 0; i < 14; i++)
+          box(
+            view.start + (((i * 37) % 101) / 101) * view.width,
+            base + 9 + ((i * 21) % 51),
+            16 + i,
+            4,
+            '#657991',
+            3,
+          );
+      }
+    }
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(Math.PI / 2 - angle);
+    if (
+      !moon &&
+      !p.slide &&
+      p.angle > 4 &&
+      p.angle < 87 &&
+      !(p.rule === 'A' && p.scene === 'floor')
+    ) {
+      const up = Math.sin(angle),
+        across = Math.cos(angle);
+      polygon(
+        [
+          [-half, 5],
+          [half, 5],
+          [half - 2 * half * across * across, 5 + 2 * half * across * up],
+        ],
+        '#d9e3ef',
+      );
+    }
+    portal(half, p.blue);
+    if (p.slide && p.arrows)
+      arrow(-Math.sign(p.slide) * 17, 20, Math.sign(p.slide) * 34, 0, moon ? 'white' : ink);
+    if (p.scene === 'plate') {
+      const distance = Math.max(p.stop, p.object === 'sensor' ? p.size / 2 : 0) * q;
+      box(-half, -distance - 12, half * 2, 12, ink, 1);
+      for (let x = -half + 2; x < half - 9; x += 13)
+        polygon(
+          [
+            [x, -distance - 11],
+            [x + 5, -distance - 11],
+            [x + 10, -distance - 1],
+            [x + 5, -distance - 1],
+          ],
+          '#ffb641',
+        );
+    }
+    if (p.arrows && F.total && Math.abs(F.normal) > 1 && !compare) {
+      const length = Math.min(45, (Math.abs(F.normal) / p.speed) * 36);
+      arrow(-half + 2, -12, 0, -Math.sign(F.normal) * length, moon ? 'white' : ink);
+    }
+    ctx.restore();
+  }
+  function sensor(x, y, len, rotation, disp) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rotation);
+    const d = (disp * len) / p.size,
+      b = len * 0.165;
+    box(-len / 2, -b, len, b * 2, '#adc3db', 4, ink);
+    box(-len * 0.46, -b * 0.74, len * 0.92, b * 1.48, '#f6fbff', 2);
+    line(0, -b, 0, b, '#139578', 2);
+    for (const s of [-1, 1]) {
+      const start = s * len * 0.45,
+        end = d + s * 0.058 * len;
+      ctx.beginPath();
+      ctx.moveTo(start, 0);
+      for (let j = 1; j < 17; j++)
+        ctx.lineTo(start + ((end - start) * j) / 17, ((j % 2) - 0.5) * b * 0.74);
+      ctx.lineTo(end, 0);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+    box(d - len * 0.058, -b * 0.62, len * 0.116, b * 1.24, '#ff9234', 2, '#a55319');
+    ctx.restore();
+  }
+  const ids = compare ? ['A', 'B', 'C'] : [p.rule];
+  ids.forEach((id, j) => {
+    const config = { ...p, rule: id },
+      view = layout(config, w, h, compare);
+    const { source, dest, width, start, k, q } = view;
+    const run = runs[id],
+      f = run?.frames[index] || run?.frames[0];
+    if (!f) return;
+    ctx.save();
+    ctx.translate(j * width, 0);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(start, 0, width, h);
+    ctx.clip();
+    exitSide(view, config, f);
+    ctx.restore();
+    if (!compare) entrance(view, f.t);
+    const pitch = p.size / p.resolution;
+    let selectedPoint;
+    for (let i = 0; i < f.data.length; i += 4) {
+      const right = f.data[i + 3] === 1;
+      if (!right && compare) continue;
+      const scale = right ? q : k;
+      const [x, y] = (right ? dest : source)(f.data[i], f.data[i + 1], f.t);
+      if (x < (right ? start : 0) || x > (right ? start + width : divider) || y < 0 || y > h)
+        continue;
+      const r = Math.max(0.4, (scale * pitch * p.radius) / 200);
+      if (p.object === 'sensor') {
+        sensor(
+          x,
+          y,
+          p.size * scale,
+          right ? (-p.angle * Math.PI) / 180 : p.scene === 'floor' ? Math.PI / 2 : -Math.PI / 2,
+          f.offset,
+        );
+      } else {
+        const level = p.heat ? Math.min(100, Math.round((f.data[i + 2] * 10000) / p.scale)) : 0;
+        const shade =
+          p.object === 'sand'
+            ? ['#c1873f', '#a7672c', '#e9ab46', '#d99833'][(i / 4) % 4]
+            : right && p.scene === 'moon' && level === 0
+              ? '#acdbff'
+              : colors[level];
+        dot(x, y, r, shade);
+        if (!compare) hits.push(x, y, i / 4);
+        if (i / 4 === selection) selectedPoint = [x, y, r];
+      }
+    }
+    if (selectedPoint) {
+      const [x, y, r] = selectedPoint;
+      ctx.beginPath();
+      ctx.arc(x, y, r + 5, 0, Math.PI * 2);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'white';
+      ctx.stroke();
+      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = '#008269';
+      ctx.stroke();
+    }
+    if (compare) {
+      const name = small
+        ? id
+        : [id, '·', { A: 'Platform', B: 'Object', C: 'Blue exit' }[id]].join(' ');
+      badge(rim, name, ['#148775', '#2363df', '#935aca'][j], p.scene === 'moon');
+      const count = f.data.length / 4;
+      if (!f.total)
+        text(
+          'Waiting',
+          width / 2,
+          h * 0.32,
+          font,
+          p.scene === 'moon' ? '#cbd8ed' : steel,
+          500,
+          'center',
+        );
+      box(6, h - 34, width - 12, 26, '#ffffffed', 5);
+      text(
+        f.total ? f.speed.toFixed(1) + ' m/s' : '0 / ' + count,
+        width / 2,
+        h - 21,
+        font,
+        ink,
+        650,
+        'center',
+      );
+    } else {
+      badge(
+        start + rim,
+        p.scene === 'moon' ? 'Moon · ' + p.angle + '°' : 'Exit · ' + p.angle + '°',
+        p.blue,
+        p.scene === 'moon',
+      );
+      const label =
+        p.object === 'sensor'
+          ? 'Spring sensor'
+          : (f.data.length / 4).toLocaleString('en-US') + ' particles';
+      text(label, rim, h - 17, font - 1, steel);
+    }
+    ctx.restore();
+    if (j > 0 || !compare)
+      line(compare ? j * width : divider, 0, compare ? j * width : divider, h, '#d5dfea');
+  });
+  return hits;
+}
+
+
+
+const traces = {
+  speed: [
+    'Group speed in the room',
+    'm/s',
+    'Speed of the center of mass of particles already through, measured in the room.',
+  ],
+  normal: [
+    'Velocity away from blue',
+    'm/s',
+    'Average velocity perpendicular to the exit. Negative values mean motion toward the back of the opening.',
+  ],
+  progress: ['Transferred', '%', 'Fraction of particles that have reached the blue side.'],
+  strain: [
+    'Peak plastic strain',
+    '%',
+    'Largest accumulated permanent bond change on any particle. Warm colors indicate lasting deformation.',
+  ],
+  width: [
+    'Spread along the opening',
+    'mm',
+    'Width of the particle group along the opening, across both sides.',
+  ],
+  reading: [
+    'Spring reading',
+    'm/s²',
+    'The spring estimates axial acceleration from its displacement. Oscillation is the proof mass bouncing.',
+  ],
+  offset: [
+    'Mass displacement',
+    'mm',
+    'Distance of the orange mass from the center mark along its housing.',
+  ],
+};
+function numberValue(x) {
+  if (Math.abs(x) < 0.05) return '0';
+  if (Math.abs(x) > 99999) return x.toExponential(1);
+  return x.toLocaleString('en-US', { maximumFractionDigits: 1 });
+}
+function measure(f, key) {
+  if (key === 'progress') return (f.total * 400) / f.data.length;
+  if (key === 'strain') return f.peak * 100;
+  return f[key];
+}
+function explain(p, f, last) {
+  const sensor = p.object === 'sensor';
+  const full = f.total === f.data.length / 4;
+  if (last && !full)
+    return 'The run ended before everything crossed. Try increasing the simulated time in More settings.';
+  if (f.clipped)
+    return 'The mass reached its travel limit. The sensor cannot measure the full acceleration while the mass is against the stop.';
+  if (!f.total) {
+    if (p.scene === 'moon')
+      return 'Air flowing toward the opening pulls the object upward. There is no air drag on the lunar side.';
+    if (p.scene === 'floor')
+      return 'The object is moving down toward a fixed entrance. Gravity adds to the launch speed.';
+    return (
+      'The orange entrance moves down at ' +
+      p.speed +
+      ' m/s. The object starts at rest on the platform. Watch what happens to the top first.'
+    );
+  }
+  if (f.hit) {
+    if (sensor)
+      return 'The plate stops the housing. The mass keeps moving and the spring pulls it back toward the center.';
+    if (p.object === 'sand')
+      return 'The first grains hit the plate and cannot continue forward. Other grains pile up and push them sideways.';
+    return (
+      'The first particles have hit the plate. The rest push against them, compressing the ' +
+      (p.object === 'can' ? 'thin can walls.' : 'connected material.')
+    );
+  }
+  if (sensor && Math.abs(f.offset) > 0.1)
+    return 'The housing and the mass moved differently. Spring force pulls the orange mass back toward the green mark. Damping reduces each swing.';
+  if (p.rule === 'A') {
+    if (p.scene === 'floor')
+      return 'Velocity stays downward at the crossing, even when that takes a particle behind the blue plane. The exit angle alone does not redirect it.';
+    if (p.scene === 'moon')
+      return 'Particles keep the upward motion they gained from the air. After crossing, the air stops pushing them and lunar gravity acts instead.';
+    if (sensor)
+      return 'A stationary housing receives no kick from the press under this rule. Once it is free, gravity accelerates the mass and housing together.';
+    return (
+      'The moving press gives no direct boost at crossing. ' +
+      (p.object === 'sand'
+        ? 'Grains can still be pushed along by later collisions.'
+        : 'A particle can still move afterward because its neighbors push and pull on it.')
+    );
+  }
+  if (p.rule === 'C')
+    return (
+      'Each part matches the blue portal at crossing. ' +
+      (p.slide
+        ? 'The opening is sliding, so that still means motion in the room.'
+        : 'Any later motion comes from gravity, contact or internal forces.')
+    );
+  return (
+    'The object gains the approach speed in the exit direction. ' +
+    (p.scene === 'moon'
+      ? 'The air stops pushing at the opening. Lunar gravity acts on the other side.'
+      : 'Parts that moved together enter the new frame together. No sudden relative motion is imposed.')
+  );
+}
+
+function chart(canvas, runs, keys, metric, index, last, time) {
+  const { ctx, w, h } = surface(canvas);
+  const left = 61,
+    right = w - 16,
+    top = 14,
+    bottom = h - 26;
+  let high = 0,
+    low = 0;
+  for (const id of keys)
+    for (const f of runs[id]?.frames || []) {
+      const val = measure(f, metric);
+      high = Math.max(high, val);
+      low = Math.min(low, val);
+    }
+  if (high - low < 0.1) high = low + 1;
+  const x = (i) => left + ((right - left) * i) / last;
+  const y = (value) => bottom - ((bottom - top) * (value - low)) / (high - low);
+  ctx.font = '11px system-ui';
+  ctx.fillStyle = '#586c84';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let j = 0; j <= 2; j++) {
+    const val = low + ((high - low) * j) / 2,
+      py = y(val);
+    ctx.strokeStyle = '#dde5ef';
+    ctx.beginPath();
+    ctx.moveTo(left, py);
+    ctx.lineTo(right, py);
+    ctx.stroke();
+    ctx.fillText(numberValue(val), left - 8, py, left - 10);
+  }
+  ctx.fillText(time.toFixed(2) + ' ms', right, h - 8);
+  ctx.fillText('0', left + 3, h - 8);
+  for (const id of keys) {
+    const run = runs[id];
+    if (!run?.frames.length) continue;
+    if (keys.length === 1 && run.first != null) {
+      ctx.fillStyle = '#ffb04726';
+      ctx.fillRect(
+        x(run.first),
+        top,
+        Math.max(2, x(run.last ?? run.frames.length - 1) - x(run.first)),
+        bottom - top,
+      );
+    }
+    const color = keys.length > 1 ? { A: '#148775', B: '#2363df', C: '#935aca' }[id] : '#2061ea';
+    ctx.beginPath();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.25;
+    run.frames.forEach((f, j) => ctx.lineTo(x(j), y(measure(f, metric))));
+    ctx.stroke();
+    const f = run.frames[index];
+    if (f) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x(index), y(measure(f, metric)), 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.lineWidth = 1.3;
+  ctx.strokeStyle = '#2b4059';
+  ctx.beginPath();
+  ctx.moveTo(x(index), top - 3);
+  ctx.lineTo(x(index), bottom + 3);
+  ctx.stroke();
+  return (px) => Math.round(last * Math.max(0, Math.min(1, (px - left) / (right - left))));
+}
+
+
+
+
+
+
+const $ = (id) => document.getElementById(id);
+const icons = {
+  save: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+  load: 'M12 15V3M7 8l5-5 5 5M4 15v5h16v-5',
+  help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3v.2',
+  compare: 'M3 4h7v16H3zM14 4h7v16h-7z',
+  minus: 'M5 12h14',
+  plus: 'M5 12h14M12 5v14',
+  restart: 'M4 5v6h6M4 11a8 8 0 1 1 2 7',
+  reset: 'M4 5v6h6M4 11a8 8 0 1 1 2 7',
+  play: 'M6 4l13 8-13 8z',
+  pause: 'M6 5h4v14H6zM14 5h4v14h-4z',
+  next: 'M6 5l10 7-10 7zM19 5v14',
+  prev: 'M18 5 8 12l10 7zM5 5v14',
+  loop: 'M3 10V8a2 2 0 0 1 2-2h15m-4-4 4 4-4 4M21 14v2a2 2 0 0 1-2 2H4m4 4-4-4 4-4',
+  sliders: 'M4 7h5m4 0h7M9 4v6M4 17h10m4 0h2m-6-3v6',
+  close: 'M6 6l12 12M6 18 18 6',
+  target: 'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 2v5m0 10v5M2 12h5m10 0h5',
+  solid: 'M4 4h16v16H4zM4 10h16M4 15h16M10 4v16m5 0V4',
+  tube: 'M3 3h18v18H3zM6 6h12v12H6z',
+  can: 'M7 3h10L19 7v12l-2 2H7l-2-2V7zM5 7h14M5 17h14M8 14l8-4',
+  sand: 'M2 19h20L12 6zM9 15h.3m4-3h.3m2 4h.3M7 7h.3M16 4h.3',
+  sensor: 'M2 5h20v14H2zM2 12h2l1-2 2 4 1-2h1m6 0h1l1-2 2 4 1-2h2M9 9h6v6H9z',
+  press: 'M9 2h6v6H9zM4 9h16M8 13h8v6H8zM3 21h18',
+  floor: 'M3 20h18M5 3v12m-3-3 3 3 3-3M12 8l4 4 5-5-4-4z',
+  plate: 'M3 4v16M20 4v16M6 12h10m-4-4 4 4-4 4',
+  moon: 'M20.7 14A9 9 0 0 1 10 3a9 9 0 1 0 10.7 11zM17 3v6m-3-3h6',
+};
+function icon(id, size = 17) {
+  return (
+    '<svg aria-hidden="true" width="' +
+    size +
+    '" height="' +
+    size +
+    '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+    icons[id] +
+    '"/></svg>'
+  );
+}
+document.querySelectorAll('[data-icon]').forEach((b) => {
+  const name = b.textContent;
+  if (name) b.setAttribute('aria-label', name);
+  b.insertAdjacentHTML('afterbegin', icon(b.dataset.icon));
+});
+let settings = { ...defaults },
+  timing = plan(settings),
+  comparing = false;
+let runs = {},
+  selected = null,
+  hits = [],
+  graphFrame = () => 0,
+  cursor = 0;
+let playing = true,
+  phase = 0,
+  previous = 0,
+  requested = null,
+  notice,
+  redraw = true;
+const workerURL = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: 'text/javascript' }));
+const allRules = Object.keys(rules);
+const activeIds = () => (comparing ? allRules : [settings.rule]);
+const end = () => timing.frames - 1;
+const countThrough = () => Math.min(...activeIds().map((id) => (runs[id]?.frames.length || 0) - 1));
+const pressed = (button, value) => button.setAttribute('aria-pressed', String(value));
+function message(str) {
+  clearTimeout(notice);
+  $('message').hidden = false;
+  $('message').textContent = str;
+  notice = setTimeout(() => ($('message').hidden = true), 5500);
+}
+function rangeFill(el) {
+  el.style.setProperty('--fill', (100 * (el.value - el.min)) / (el.max - el.min) + '%');
+}
+
+function stopJobs() {
+  Object.values(runs).forEach((r) => r.worker?.terminate());
+  runs = {};
+}
+function calculate(id) {
+  if (runs[id]) return;
+  const job = new Worker(workerURL);
+  const run = { worker: job, frames: [], events: [], first: null, last: null };
+  runs[id] = run;
+  function fail(reason) {
+    job.terminate();
+    if (runs[id] !== run) return;
+    run.error = reason;
+    setPlaying(false);
+    redraw = true;
+    message(reason);
+  }
+  job.onerror = (event) => fail(event.message || 'Could not run the simulator in this browser.');
+  job.onmessage = ({ data: f }) => {
+    if (runs[id] !== run) return;
+    if (f.error) {
+      fail(f.error);
+      return;
+    }
+    run.frames.push(f);
+    for (const item of f.events) run.events[item.i] = item;
+    if (f.total > 0 && run.first === null) run.first = f.frame;
+    if (f.total === f.data.length / 4 && run.last === null) run.last = f.frame;
+    if (f.frame === end()) {
+      job.terminate();
+      run.worker = null;
+    }
+    redraw = true;
+  };
+  job.postMessage({ ...settings, rule: id });
+}
+function ensureRuns() {
+  // Retain a small number of computed timelines, evict other large runs.
+  const estimate = timing.frames * settings.resolution ** 2 * 16;
+  if (!comparing && estimate > 48e6) {
+    for (const id of allRules)
+      if (id !== settings.rule) {
+        runs[id]?.worker?.terminate();
+        delete runs[id];
+      }
+  }
+  activeIds().forEach(calculate);
+}
+function setPlaying(value) {
+  playing = value;
+  previous = 0;
+  $('play').innerHTML = icon(playing ? 'pause' : 'play', 19);
+  $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+}
+function seek(frame) {
+  requested = null;
+  cursor = Math.min(end(), Math.max(0, frame));
+  phase = ((1 - settings.hold / 100) * cursor) / end();
+  previous = 0;
+  redraw = true;
+}
+function pauseAt(i) {
+  setPlaying(false);
+  seek(i);
+}
+function toggle() {
+  if (!playing && cursor === end()) seek(0);
+  requested = null;
+  setPlaying(!playing);
+}
+function recalculate(keepPlaying = playing) {
+  stopJobs();
+  timing = plan(settings);
+  selected = null;
+  $('timeline').max = end();
+  seek(0);
+  sync();
+  ensureRuns();
+  setPlaying(keepPlaying);
+}
+function choose(key, value) {
+  if (key === 'rule') {
+    settings.rule = value;
+    comparing = false;
+    requested = null;
+    ensureRuns();
+    sync();
+    previous = 0;
+    redraw = true;
+    return;
+  }
+  if (settings[key] === value) return;
+  settings[key] = value;
+  if (key === 'scene') settings.angle = { press: 45, floor: 35, plate: 0, moon: 90 }[value];
+  recalculate();
+}
+function choices(parent, key, options) {
+  for (const [id, name] of Object.entries(options)) {
+    const button = document.createElement('button');
+    button.dataset.key = key;
+    button.dataset.id = id;
+    button.innerHTML =
+      key === 'rule' ? '<b>' + id + '</b>' + name[0] : icon(id, key === 'object' ? 24 : 17) + name;
+    button.title =
+      key === 'rule'
+        ? name[1]
+        : {
+            sensor: 'Spring accelerometer',
+            tube: 'Hollow square tube',
+            can: 'Empty soda can',
+            solid: 'Solid square',
+            sand: 'Loose sand pile',
+          }[id] || name;
+    button.onclick = () => choose(key, id);
+    parent.append(button);
+  }
+}
+choices(document.querySelector('.rules'), 'rule', rules);
+choices($('objects'), 'object', bodies);
+choices($('scenarios'), 'scene', setups);
+function numericField(key, target, quick) {
+  const [name, unit, , lo, hi, step] = controls[key];
+  const row = document.createElement('div');
+  row.className = quick ? 'knob' : 'option';
+  const id = (quick ? 'basic-' : 'edit-') + key;
+  row.innerHTML =
+    '<label for="' +
+    id +
+    '">' +
+    name +
+    '</label><div class="value"><input required type="number" id="' +
+    id +
+    '" min="' +
+    lo +
+    '" max="' +
+    hi +
+    '" step="' +
+    step +
+    '" value="' +
+    settings[key] +
+    '">' +
+    unit +
+    '</div>';
+  const box = row.querySelector('input');
+  if (quick) {
+    const slider = document.createElement('input');
+    Object.assign(slider, { type: 'range', min: lo, max: hi, step, value: settings[key] });
+    slider.setAttribute('aria-label', name + ' slider');
+    const commit = (value) => {
+      if (!box.validity.valid) {
+        box.value = settings[key];
+        message('Choose a value between ' + lo + ' and ' + hi + '.');
+        return;
+      }
+      settings[key] = +value;
+      slider.value = value;
+      rangeFill(slider);
+      if (key !== 'loop') recalculate();
+    };
+    slider.oninput = () => {
+      box.value = slider.value;
+      rangeFill(slider);
+    };
+    slider.onchange = () => commit(slider.value);
+    box.onchange = () => commit(box.value);
+    box.onkeydown = (e) => {
+      if (e.key === 'Enter') box.blur();
+    };
+    row.append(slider);
+    rangeFill(slider);
+  }
+  target.append(row);
+}
+function sync() {
+  for (const b of document.querySelectorAll('button[data-key]'))
+    pressed(
+      b,
+      settings[b.dataset.key] === b.dataset.id && !(b.dataset.key === 'rule' && comparing),
+    );
+  pressed($('compare'), comparing);
+  pressed($('repeat'), settings.repeat);
+  $('viewport').classList.toggle('comparing', comparing);
+  $('ruleNote').textContent = comparing
+    ? 'Three exits, one clock. Each case uses the same incoming object and settings. The values below the exits show group speed in the room.'
+    : rules[settings.rule][1];
+  $('track').hidden = comparing || settings.object === 'sensor';
+  $('basic').replaceChildren();
+  for (const key of ['speed', 'angle', 'slide', 'loop']) numericField(key, $('basic'), true);
+  const speedName = { moon: 'Air speed', floor: 'Launch speed' }[settings.scene] || 'Press speed';
+  $('basic').querySelector('label').textContent = speedName;
+  $('basic')
+    .querySelector('input[type=range]')
+    .setAttribute('aria-label', speedName + ' slider');
+  const sensor = settings.object === 'sensor',
+    current = $('metric').value;
+  const available = sensor
+    ? ['reading', 'offset', 'speed', 'normal', 'progress']
+    : ['speed', 'normal', 'progress', 'width'];
+  if (!sensor && settings.object !== 'sand') available.push('strain');
+  $('metric').replaceChildren(
+    ...available.map((k) => new Option(traces[k][0] + ' · ' + traces[k][1], k)),
+  );
+  if (available.includes(current) && $('metric').dataset.object === settings.object)
+    $('metric').value = current;
+  $('metric').dataset.object = settings.object;
+  $('key').hidden = sensor || settings.object === 'sand' || !settings.heat;
+  $('key').querySelector('i').style.background =
+    'linear-gradient(90deg,' + settings.cool + ',#f1af37,' + settings.hot + ')';
+  $('hotEnd').textContent = settings.scale + '%+ permanent strain';
+  $('analysisTitle').textContent = comparing ? 'Compare the outcomes' : 'What’s happening?';
+  $('jumps').hidden = comparing;
+  redraw = true;
+}
+
+function render() {
+  const run = runs[settings.rule],
+    i = Math.min(cursor, countThrough());
+  const err = activeIds()
+    .map((k) => runs[k]?.error)
+    .find(Boolean);
+  const progress = $('progress');
+  progress.classList.toggle('error', !!err);
+  progress.hidden = !err && countThrough() >= end();
+  progress.textContent =
+    err || 'Calculating ' + Math.floor((100 * (countThrough() + 1)) / timing.frames) + '%';
+  $('timeline').value = cursor;
+  rangeFill($('timeline'));
+  $('clock').value = (cursor * timing.interval).toFixed(timing.duration < 1 ? 3 : 2) + ' ms';
+  if (i < 0) {
+    hits = [];
+    $('scene').getContext('2d').clearRect(0, 0, 10000, 10000);
+    $('metrics').replaceChildren();
+    $('why').textContent = err || 'Preparing the experiment…';
+    $('probe').hidden = true;
+    $('graph').getContext('2d').clearRect(0, 0, 10000, 10000);
+    return;
+  }
+  hits = renderScene($('scene'), settings, runs, i, comparing, comparing ? null : selected);
+  $('scene').dataset.frame = i;
+  const f = run.frames[i],
+    sensor = settings.object === 'sensor',
+    total = f.data.length / 4;
+  const metric = $('metric').value;
+  function stat(name, num, unit) {
+    return (
+      '<div class="stat">' +
+      name +
+      '<strong>' +
+      numberValue(num) +
+      ' <em>' +
+      unit +
+      '</em></strong></div>'
+    );
+  }
+  if (comparing) {
+    $('why').textContent =
+      'A keeps the original room velocity. B carries the approach motion through the opening. C matches the blue exit. Choose a case above to inspect individual particles.';
+    $('metrics').innerHTML = allRules
+      .map((id) =>
+        stat(id + ' · ' + rules[id][0], measure(runs[id].frames[i], metric), traces[metric][1]),
+      )
+      .join('');
+  } else {
+    $('why').textContent = explain(settings, f, i === end());
+    $('metrics').innerHTML =
+      stat('Transferred', f.total, '/ ' + total.toLocaleString('en-US')) +
+      stat('Group speed', f.speed, 'm/s') +
+      (sensor
+        ? stat('Spring reading', f.reading, 'm/s²')
+        : settings.object === 'sand'
+          ? stat('Spread', f.width, 'mm')
+          : stat('Peak strain', f.peak * 100, '%'));
+  }
+  $('first').disabled = run.first == null && run.frames.length === timing.frames;
+  $('last').disabled = run.last == null && run.frames.length === timing.frames;
+  $('probe').hidden = selected === null || comparing;
+  pressed($('track'), selected !== null);
+  if (!$('probe').hidden) {
+    const event = run.events[selected];
+    const vec = (pair) => '(' + pair.map(numberValue).join(', ') + ')';
+    const summary =
+      event && f.t + 1e-7 >= event.time
+        ? 'At ' +
+          event.time.toFixed(3) +
+          ' ms in the original room, ' +
+          vec(event.before) +
+          ' → ' +
+          vec(event.after) +
+          ' m/s (right, up).'
+        : 'Still on the entrance side. Advance to the crossing to see the velocity change.';
+    $('probe').innerHTML =
+      '<b>Particle ' + (selected + 1) + '</b> · ' + summary + ' Click empty space to clear.';
+  }
+  graphFrame = chart($('graph'), runs, activeIds(), metric, i, end(), timing.duration);
+  $('graphNote').textContent =
+    traces[metric][2] +
+    ' ' +
+    (comparing ? 'Green A · Blue B · Purple C.' : 'Amber marks the crossing interval.') +
+    ' Click to seek.';
+}
+
+function tick(now) {
+  const ready = countThrough();
+  if (requested) {
+    const key = runs[settings.rule]?.[requested];
+    if (key != null) pauseAt(key);
+    else if (ready === end()) {
+      requested = null;
+      message('This crossing did not occur during the run.');
+    }
+  }
+  if (playing && ready >= cursor) {
+    const step = previous ? Math.min(120, now - previous) : 0;
+    const fraction = 1 - settings.hold / 100;
+    phase += (step * Number($('rate').value)) / (1000 * settings.loop);
+    if (phase >= 1 && ready === end()) {
+      if (settings.repeat) phase %= 1;
+      else {
+        phase = 1;
+        setPlaying(false);
+      }
+    }
+    if (ready < end()) phase = Math.min(phase, (fraction * ready) / end());
+    const next = Math.min(ready, Math.round((end() * phase) / fraction));
+    if (next !== cursor) {
+      cursor = next;
+      redraw = true;
+    }
+  }
+  previous = now;
+  if (redraw) {
+    redraw = false;
+    render();
+  }
+  requestAnimationFrame(tick);
+}
+$('play').onclick = toggle;
+$('restart').onclick = () => {
+  seek(0);
+  setPlaying(true);
+};
+$('prev').onclick = () => pauseAt(cursor - 1);
+$('next').onclick = () => pauseAt(cursor + 1);
+$('timeline').oninput = (e) => pauseAt(+e.target.value);
+$('repeat').onclick = () => {
+  settings.repeat = !settings.repeat;
+  pressed($('repeat'), settings.repeat);
+};
+$('compare').onclick = () => {
+  comparing = !comparing;
+  requested = null;
+  ensureRuns();
+  sync();
+  previous = 0;
+};
+$('metric').onchange = () => (redraw = true);
+for (const id of ['first', 'last'])
+  $(id).onclick = () => {
+    setPlaying(false);
+    requested = id;
+  };
+$('graph').onclick = (e) => pauseAt(graphFrame(e.offsetX));
+$('track').onclick = () => {
+  if (selected !== null) selected = null;
+  else {
+    const run = runs[settings.rule];
+    if (!run?.frames.length) return;
+    selected = run.frames[run.first || 0].events[0]?.i ?? 0;
+    if (run.first != null) pauseAt(run.first);
+  }
+  redraw = true;
+};
+$('scene').onclick = (e) => {
+  if (comparing || settings.object === 'sensor') return;
+  let nearest = 20;
+  selected = null;
+  for (let j = 0; j < hits.length; j += 3) {
+    const d = Math.hypot(hits[j] - e.offsetX, hits[j + 1] - e.offsetY);
+    if (d < nearest) {
+      nearest = d;
+      selected = hits[j + 2];
+    }
+  }
+  if (selected !== null) {
+    setPlaying(false);
+    message('Tracking particle ' + (selected + 1) + ' · See its velocity below.');
+  }
+  redraw = true;
+};
+for (const [id, step] of Object.entries({ zoomOut: -0.15, zoomIn: 0.15, zoomHome: 0 })) {
+  $(id).onclick = () => {
+    settings.zoom = step ? Math.max(0.5, Math.min(2, +(settings.zoom + step).toFixed(2))) : 1;
+    redraw = true;
+  };
+}
+window.addEventListener('keydown', (event) => {
+  if (
+    document.querySelector('dialog[open]') ||
+    event.target.matches('input,select,textarea') ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey
+  )
+    return;
+  if (event.key === ' ' && !event.target.matches('button')) toggle();
+  else if (event.key === 'ArrowLeft') pauseAt(cursor - 1);
+  else if (event.key === 'ArrowRight') pauseAt(cursor + 1);
+  else return;
+  event.preventDefault();
+});
+$('reset').onclick = () => {
+  settings = { ...defaults };
+  comparing = false;
+  $('rate').value = 1;
+  recalculate(true);
+};
+const labels = {
+  fit: 'Fit duration to speed',
+  heat: 'Show plastic strain',
+  arrows: 'Show motion arrows',
+  grid: 'Show reference grid',
+  cool: 'Resting particles',
+  hot: 'High strain',
+  orange: 'Entrance color',
+  blue: 'Exit color',
+};
+for (const b of document.querySelectorAll('[data-demo]')) {
+  const object = b.dataset.demo;
+  b.insertAdjacentHTML('afterbegin', icon(object, 22));
+  b.insertAdjacentHTML('beforeend', '<span aria-hidden="true">→</span>');
+  b.onclick = () => {
+    const preset = {
+      can: { scene: 'plate', angle: 0, rule: 'B', stop: 85 },
+      sand: { scene: 'moon', angle: 90, rule: 'B' },
+      sensor: { scene: 'floor', angle: 35, rule: 'C', spring: 480, damping: 0.09 },
+    }[object];
+    settings = { ...defaults, object, ...preset };
+    comparing = false;
+    $('rate').value = '1';
+    recalculate(true);
+    if (document.querySelector('.stage').getBoundingClientRect().top < 0)
+      document.querySelector('.stage').scrollIntoView({ block: 'start' });
+  };
+}
+function openSettings() {
+  const target = $('fields');
+  target.replaceChildren();
+  const obj = settings.object,
+    sensor = obj === 'sensor',
+    sand = obj === 'sand',
+    moon = settings.scene === 'moon';
+  function group(name, list, open) {
+    const part = document.createElement('details');
+    part.open = !!open;
+    const title = document.createElement('summary');
+    title.textContent = name;
+    part.append(title);
+    for (const key of list.filter(Boolean)) {
+      if (controls[key]) numericField(key, part, false);
+      else {
+        const label = document.createElement('label');
+        label.className = 'option';
+        label.textContent = labels[key];
+        const input = document.createElement('input');
+        input.id = 'edit-' + key;
+        if (typeof settings[key] === 'boolean') {
+          input.type = 'checkbox';
+          input.checked = settings[key];
+        } else {
+          input.type = 'color';
+          input.value = settings[key];
+        }
+        label.append(input);
+        part.append(label);
+      }
+    }
+    target.append(part);
+  }
+  group(
+    'Object and surroundings',
+    [
+      'size',
+      !sensor && 'resolution',
+      obj === 'tube' && 'wall',
+      obj === 'can' && 'shell',
+      sand && 'friction',
+      sensor && 'spring',
+      sensor && 'damping',
+      sensor && 'travel',
+      'gap',
+      'gravity',
+      moon && 'air',
+      moon && 'moonG',
+      settings.scene === 'plate' && 'stop',
+    ],
+    true,
+  );
+  const sizeTitle = { can: 'Can height', sand: 'Pile width', sensor: 'Housing length' }[obj];
+  if (sizeTitle) document.querySelector('[for=edit-size]').textContent = sizeTitle;
+  if (!sensor)
+    group(
+      'Material',
+      sand
+        ? ['stiffness', 'drag']
+        : ['stiffness', 'drag', 'shear', 'yieldAt', 'flow', 'minLength', 'maxLength'],
+    );
+  group('Timing and precision', ['fit', 'duration', 'hold', 'samples', !sensor && 'steps'], true);
+  group('Display', [
+    'grid',
+    'arrows',
+    'zoom',
+    !sensor && 'radius',
+    !sensor && !sand && 'heat',
+    !sensor && !sand && 'scale',
+    !sensor && !sand && 'cool',
+    !sensor && !sand && 'hot',
+    'orange',
+    'blue',
+  ]);
+  $('edit-fit').onchange = () => {
+    $('edit-duration').disabled = $('edit-fit').checked;
+    if ($('edit-fit').checked) $('edit-duration').value = timing.duration.toFixed(3);
+  };
+  $('edit-fit').onchange();
+  $('settings').showModal();
+  $('settings').scrollTop = 0;
+}
+$('advanced').onclick = openSettings;
+$('editor').onsubmit = (e) => {
+  e.preventDefault();
+  const data = { ...settings };
+  for (const input of $('fields').querySelectorAll('input')) {
+    if (input.disabled) continue;
+    const key = input.id.slice(5);
+    data[key] =
+      input.type === 'checkbox'
+        ? input.checked
+        : input.type === 'number'
+          ? +input.value
+          : input.value;
+  }
+  const next = validate(data);
+  const visual = [
+    'heat',
+    'grid',
+    'arrows',
+    'zoom',
+    'radius',
+    'scale',
+    'cool',
+    'hot',
+    'blue',
+    'orange',
+    'hold',
+  ];
+  const restart = Object.keys(data).some((k) => !visual.includes(k) && next[k] !== settings[k]);
+  settings = next;
+  $('settings').close();
+  if (restart) recalculate();
+  else {
+    seek(cursor);
+    sync();
+  }
+};
+$('help').onclick = $('notes').onclick = () => $('guide').showModal();
+for (const button of document.querySelectorAll('.close'))
+  button.onclick = () => button.closest('dialog').close();
+$('save').onclick = () => {
+  const file = { format: 'Portal Debate 1', settings, playback: $('rate').value, comparing };
+  const anchor = document.createElement('a');
+  anchor.href = URL.createObjectURL(
+    new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }),
+  );
+  anchor.download = 'portal-' + settings.scene + '-' + settings.object + '.json';
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(anchor.href), 3000);
+};
+$('load').onclick = () => $('upload').click();
+$('upload').onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    if (file.size > 50000) throw Error('Select a small settings file saved by Portal Debate.');
+    const saved = JSON.parse(await file.text());
+    if (
+      saved.format !== 'Portal Debate 1' ||
+      typeof saved.comparing !== 'boolean' ||
+      ![...$('rate').options].some((o) => o.value === saved.playback)
+    )
+      throw Error('Choose a JSON file saved by this version of Portal Debate.');
+    settings = validate(saved.settings);
+    comparing = saved.comparing;
+    $('rate').value = saved.playback;
+    recalculate(true);
+  } catch (error) {
+    message(error.message);
+  }
+  e.target.value = '';
+};
+new ResizeObserver(() => (redraw = true)).observe($('scene'));
+recalculate(true);
+requestAnimationFrame(tick);
+
+</script>
+  </body>
+</html>

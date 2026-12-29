@@ -1,0 +1,98 @@
+export const bodies = {
+  solid: 'Square',
+  tube: 'Tube',
+  can: 'Can',
+  sand: 'Sand',
+  sensor: 'Sensor',
+};
+export const setups = {
+  press: 'Moving press',
+  floor: 'Floor launch',
+  plate: 'Crush plate',
+  moon: 'Moon portal',
+};
+export const rules = {
+  A: [
+    'Platform',
+    'Keep the same speed and direction in the original platform frame. A resting particle stays at rest at the instant it crosses.',
+  ],
+  B: [
+    'Object',
+    'Preserve relative velocities within the object’s system. The exit turns the motion of all the parts together, including the approach speed of the entrance.',
+  ],
+  C: [
+    'Blue exit',
+    'Start at rest relative to the blue portal. If it slides, each particle leaves with that same sideways velocity.',
+  ],
+};
+// Label, unit, default, minimum, maximum, increment
+export const controls = {
+  speed: ['Press speed', 'm/s', 125, 1, 2000, 1],
+  angle: ['Exit angle', '°', 45, 0, 90, 1],
+  slide: ['Blue portal slide', 'm/s', 0, -250, 250, 1],
+  loop: ['Loop length', 's', 4.6, 0.5, 120, 0.1],
+  hold: ['Hold at end', '%', 5, 0, 90, 1],
+  size: ['Side length', 'mm', 200, 50, 500, 1],
+  resolution: ['Particles per side', '', 80, 12, 160, 1],
+  wall: ['Wall thickness', 'rows', 4, 1, 60, 1],
+  shell: ['Can wall', 'rows', 2, 1, 6, 1],
+  gap: ['Starting gap', 'mm', 65, 0, 400, 1],
+  gravity: ['Gravity', 'm/s²', 9.81, 0, 10000, 0.01],
+  moonG: ['Lunar gravity', 'm/s²', 1.62, 0, 100, 0.01],
+  air: ['Air response', '/ms', 0.8, 0.01, 10, 0.01],
+  stop: ['Plate distance', 'mm', 100, 10, 1500, 1],
+  friction: ['Grain friction', '', 0.45, 0, 2, 0.01],
+  spring: ['Spring frequency', 'Hz', 450, 20, 5000, 1],
+  damping: ['Spring damping ratio', '', 0.14, 0, 2, 0.01],
+  travel: ['Mass travel', '%', 29, 5, 35, 1],
+  stiffness: ['Elastic wave speed', 'm/s', 420, 100, 2000, 10],
+  drag: ['Bond damping', '', 0.32, 0, 0.6, 0.01],
+  shear: ['Diagonal stiffness', '', 1, 0, 1, 0.01],
+  yieldAt: ['Yield strain', '%', 2.5, 0, 100, 0.1],
+  flow: ['Permanent deformation rate', '/ms', 120, 0, 600, 1],
+  minLength: ['Min. rest length', '%', 55, 10, 100, 1],
+  maxLength: ['Max. rest length', '%', 160, 100, 400, 1],
+  duration: ['Simulated time', 'ms', 4.56, 0.01, 100, 0.001],
+  steps: ['Solver safety factor', '', 0.25, 0.08, 0.28, 0.01],
+  samples: ['Frames per run', '', 153, 40, 300, 1],
+  radius: ['Particle diameter', '%', 98, 40, 175, 1],
+  scale: ['Strain scale', '%', 24, 1, 100, 1],
+  zoom: ['Magnification', '×', 1, 0.5, 2, 0.05],
+};
+export const defaults = {
+  object: 'solid',
+  scene: 'press',
+  rule: 'A',
+  fit: true,
+  repeat: true,
+  heat: true,
+  arrows: true,
+  cool: '#416483',
+  hot: '#db392b',
+  orange: '#ff801e',
+  blue: '#1469fc',
+  grid: true,
+  ...Object.fromEntries(Object.entries(controls).map(([k, v]) => [k, v[2]])),
+};
+export function validate(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    throw Error('Select a Portal Debate settings file.');
+  const out = {};
+  for (const [k, base] of Object.entries(defaults)) {
+    const value = input[k],
+      spec = controls[k];
+    const options = { object: bodies, scene: setups, rule: rules }[k];
+    const invalid =
+      typeof value !== typeof base ||
+      (options && !Object.hasOwn(options, value)) ||
+      (spec &&
+        (!Number.isFinite(value) ||
+          value < spec[3] ||
+          value > spec[4] ||
+          (spec[5] === 1 && !Number.isInteger(value)))) ||
+      (typeof base === 'string' && !options && !/^#[0-9a-f]{6}$/i.test(value));
+    if (invalid) throw Error('Invalid setting: ' + k);
+    out[k] = value;
+  }
+  return out;
+}

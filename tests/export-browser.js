@@ -26,11 +26,32 @@ try {
     );
     await ready();
   };
+  let downloads = 0;
+  page.on('download', () => downloads++);
   async function downloadGif() {
     const before = await page.inputValue('#timeline');
-    const promise = page.waitForEvent('download', { timeout: 60000 });
+    const count = downloads;
     await page.click('#exportGif');
+    const resultImage = page.locator('#gifResult');
+    await resultImage.waitFor({ state: 'visible', timeout: 60000 });
+    const details = await resultImage.evaluate(async (image) => {
+      await image.decode();
+      const response = await fetch(image.src);
+      return [
+        image.tagName,
+        response.headers.get('content-type'),
+        image.src === document.querySelector('#gifSave').href,
+        image.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })),
+      ];
+    });
+    assert.deepEqual(details, ['IMG', 'image/gif', true, true]);
+    assert.equal(downloads, count, 'preview must not trigger a download');
+    const promise = page.waitForEvent('download');
+    await page.click('#gifSave');
     const file = await promise;
+    await page.keyboard.press('Escape');
+    await page.locator('#gifDialog').waitFor({ state: 'hidden' });
+    assert.equal(await resultImage.getAttribute('src'), null);
     const bytes = await readFile(await file.path());
     assert.equal(bytes.toString('ascii', 0, 6), 'GIF89a');
     assert.equal(bytes.at(-1), 59);
@@ -94,7 +115,9 @@ try {
   await page.goto(entry);
   await ready();
   assert.equal(await page.getAttribute('#compare', 'aria-pressed'), 'true');
-  assert.equal(await page.textContent('#rate option:checked'), '0.001043×');
+  assert.equal(await page.getAttribute('#rate', 'type'), 'text');
+  assert.equal(await page.inputValue('#rate'), '0.001');
+  assert.equal(await page.inputValue('#basic-loop'), '4.8');
   assert.equal(
     await page.getAttribute('meta[name="twitter:card"]', 'content'),
     'summary_large_image',
@@ -126,11 +149,40 @@ try {
   assert.ok(stacked.h > stacked.w * 0.8);
 
   await visit('#v=1&rule=B&fit=0&duration=1200&repeat=0&hold=0&resolution=20&frame=0');
-  await page.selectOption('#rate', 'realtime');
-  await page.waitForFunction(() => location.hash.includes('rate=realtime'));
+  await page.fill('#rate', '0.625x');
+  await page.press('#rate', 'Enter');
+  await page.waitForFunction(() => location.hash.includes('rate=0.625x'));
   await page.reload();
   await ready();
-  assert.equal(await page.inputValue('#rate'), 'realtime');
+  assert.equal(await page.inputValue('#rate'), '0.625');
+  await page.fill('#rate', '-2');
+  await page.press('#rate', 'Enter');
+  assert.equal(await page.inputValue('#rate'), '0.625');
+  await page.fill('#rate', '0.4');
+  await page.press('#rate', 'Escape');
+  assert.equal(await page.inputValue('#rate'), '0.625');
+  const custom = await downloadGif();
+  assert.equal(custom.duration, 1920);
+  const saving = page.waitForEvent('download');
+  await page.click('#save');
+  const saved = await (await saving).path();
+  await page.click('#reset');
+  assert.equal(await page.inputValue('#rate'), '0.001');
+  await page.locator('#upload').setInputFiles(saved);
+  await page.waitForFunction(() => document.querySelector('#rate').value === '0.625');
+  await ready();
+  await page.fill('#rate', '1');
+  await page.press('#rate', 'Enter');
+  await page.locator('#timeline').evaluate((el) => {
+    el.value = 0;
+    el.dispatchEvent(new Event('input'));
+  });
+  await page.waitForFunction(
+    () => location.hash.includes('rate=realtime') && location.hash.includes('frame=0'),
+  );
+  await page.reload();
+  await ready();
+  assert.equal(await page.inputValue('#rate'), '1');
   const timing = await page.evaluate(async () => {
     const play = document.querySelector('#play'),
       clock = document.querySelector('#clock');

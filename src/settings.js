@@ -25,7 +25,7 @@ export const controls = {
   speed: ['Press speed', 'm/s', 125, 1, 2000, 1],
   angle: ['Exit angle', '°', 45, 0, 90, 1],
   slide: ['Blue portal slide', 'm/s', 0, -250, 250, 1],
-  loop: ['Playback loop', 's', 4.6, 0.5, 600, 0.1],
+  loop: ['Playback loop', 's', 4.8, 0.5, 600, 0.1],
   hold: ['Hold at end', '%', 5, 0, 90, 1],
   size: ['Side length', 'mm', 200, 50, 500, 1],
   resolution: ['Particles per side', '', 80, 12, 160, 1],

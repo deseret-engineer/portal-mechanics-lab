@@ -72,7 +72,7 @@ try {
   assert.equal(await page.evaluate(() => location.hash), '');
   assert.match(await page.innerText('#metrics'), /C · Blue exit/);
   await option('A');
-  await page.waitForFunction(() => location.hash === '#v=1');
+  await page.waitForFunction(() => location.hash === '#v=1&loop=4.8');
   await page.reload();
   await settle();
   assert.equal(await page.getAttribute('#compare', 'aria-pressed'), 'false');

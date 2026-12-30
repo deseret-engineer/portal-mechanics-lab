@@ -1,4 +1,5 @@
 import { cycleMs, frameAt } from './playback.js';
+import { publicLab } from './share.js';
 import { renderScene } from './drawing.js';
 import { renderStitched } from './stitched.js';
 import { heatColor, gLabel } from './meters.js';
@@ -42,10 +43,12 @@ function gifComposer(canvas, p, runs, compare, selection, peak) {
   const cases = compare ? ['A', 'B', 'C'] : [p.rule];
   const gutter = side ? (compare ? 164 : 146) : 0;
   const w = main.size.w + gutter;
-  const head = 36;
+  const head = 36,
+    linkHeight = 34,
+    top = head + linkHeight;
   const strip = sensors && !side ? 34 + 34 * cases.length : 0;
   const h =
-    head +
+    top +
     main.size.h +
     strip +
     (moon ? 50 : 0) +
@@ -75,7 +78,7 @@ function gifComposer(canvas, p, runs, compare, selection, peak) {
   const relative = geometry(p).relativeSpeed;
   function metersAt(index) {
     const x = side ? main.size.w : 0,
-      y = head + (side ? 0 : main.size.h);
+      y = top + (side ? 0 : main.size.h);
     const width = side ? gutter : w;
     label((peak ? 'Peak' : 'Live') + ' axial load', x + 10, y + 16, 12);
     if (!side) label('Red at ' + gLabel(9.80665 * p.fullScale), w - 10, y + 16, 11, muted, 'right');
@@ -110,12 +113,15 @@ function gifComposer(canvas, p, runs, compare, selection, peak) {
     const f = runs[p.rule].frames[index];
     c.fillStyle = dark ? '#1b222b' : '#ffffff';
     c.fillRect(0, 0, w, h);
-    label(title, 12, head / 2, 13, ink, 'left', w - 120);
-    label(f.t.toFixed(f.t < 1 ? 3 : 2) + ' ms', w - 12, head / 2, 12, muted, 'right');
+    c.fillStyle = '#11243c';
+    c.fillRect(0, 0, w, linkHeight);
+    label(publicLab, w / 2, linkHeight / 2, w < 440 ? 11 : 14, '#e0efff', 'center', w - 20);
+    label(title, 12, linkHeight + head / 2, 13, ink, 'left', w - 120);
+    label(f.t.toFixed(f.t < 1 ? 3 : 2) + ' ms', w - 12, linkHeight + head / 2, 12, muted, 'right');
     renderScene(main.target, p, runs, index, compare, selection, main.size);
-    c.drawImage(main.target, 0, head, main.size.w, main.size.h);
+    c.drawImage(main.target, 0, top, main.size.w, main.size.h);
     if (sensors) metersAt(index);
-    let y = head + main.size.h + strip;
+    let y = top + main.size.h + strip;
     if (moon) {
       c.fillStyle = '#192e48';
       c.fillRect(0, y, w, 50);
@@ -165,6 +171,9 @@ export function exportGif({ p, timing, runs, compare, selection, peak, rate, rea
   const status = document.getElementById('gifStatus');
   const bar = document.getElementById('gifProgress');
   const preview = document.getElementById('gifPreview');
+  const image = document.getElementById('gifResult');
+  const save = document.getElementById('gifSave');
+  const close = document.getElementById('gifCancel');
   const timeline = gifTimeline(p, timing, rate);
   const samples = Math.min(9, timeline.length);
   let worker,
@@ -174,36 +183,61 @@ export function exportGif({ p, timing, runs, compare, selection, peak, rate, rea
     step = 0;
   bar.max = timeline.length + samples;
   bar.value = 0;
+  bar.hidden = false;
+  close.textContent = 'Cancel';
   preview.hidden = true;
   status.textContent = 'Waiting for simulation…';
   dialog.showModal();
   let closed = false;
-  function finish(error, blob) {
-    if (closed) return;
-    closed = true;
+  function releaseEncoder() {
     clearTimeout(timer);
     worker?.terminate();
     if (url) URL.revokeObjectURL(url);
-    dialog.oncancel = null;
-    document.getElementById('gifCancel').onclick = null;
-    renderFrame = null;
-    dialog.close();
+    worker = url = renderFrame = null;
+    preview.hidden = true;
     preview.width = preview.height = 1;
-    done(error, blob);
-    if (blob) {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download =
-        [
-          'portal',
-          p.scene,
-          p.object,
-          compare ? 'compare' : p.rule,
-          ...(p.stitched ? ['stitched'] : []),
-        ].join('-') + '.gif';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    }
+  }
+  function finish(error) {
+    if (closed) return;
+    closed = true;
+    releaseEncoder();
+    dialog.oncancel = close.onclick = image.onerror = null;
+    dialog.close();
+    dialog.classList.remove('complete');
+    image.hidden = save.hidden = true;
+    if (image.hasAttribute('src')) URL.revokeObjectURL(image.src);
+    image.removeAttribute('src');
+    save.removeAttribute('href');
+    done(error);
+  }
+  function showResult(blob) {
+    if (closed) return;
+    releaseEncoder();
+    // Keep a real image and its backing URL alive for the entire dialog
+    // lifetime, including native context menus and mobile long presses.
+    save.download =
+      [
+        'portal',
+        p.scene,
+        p.object,
+        compare ? 'compare' : p.rule,
+        ...(p.stitched ? ['stitched'] : []),
+      ].join('-') + '.gif';
+    save.href = URL.createObjectURL(blob);
+    image.onerror = () => finish('The browser could not display the GIF.');
+    image.src = save.href;
+    dialog.classList.add('complete');
+    bar.hidden = true;
+    image.hidden = save.hidden = false;
+    close.textContent = 'Close';
+    status.textContent =
+      'Right-click or press and hold to copy or save.' +
+      (cycleMs(p, timing, rate) < 40 ? ' Minimum GIF duration is 40 ms.' : '');
+    save.textContent =
+      'Save GIF · ' +
+      (blob.size < 100000
+        ? Math.ceil(blob.size / 1000) + ' KB'
+        : (blob.size / 1e6).toFixed(2) + ' MB');
   }
   function cancel() {
     finish();
@@ -212,11 +246,15 @@ export function exportGif({ p, timing, runs, compare, selection, peak, rate, rea
     e.preventDefault();
     cancel();
   };
-  document.getElementById('gifCancel').onclick = cancel;
+  close.onclick = cancel;
   function send() {
     if (closed) return;
     try {
       if (!worker) {
+        // A very small custom rate can require an impractical number
+        // of continuation frames, even for a single static hold.
+        if (cycleMs(p, timing, rate) / 655350 > 65535)
+          throw Error('GIF duration is too long. Increase playback speed.');
         if (!ready()) {
           timer = setTimeout(send, 60);
           return;
@@ -226,7 +264,7 @@ export function exportGif({ p, timing, runs, compare, selection, peak, rate, rea
         worker = new Worker(url);
         worker.onerror = (event) => finish(event.message || 'Could not encode the GIF.');
         worker.onmessage = ({ data }) => {
-          if (data) finish(null, data);
+          if (data) showResult(data);
           else send();
         };
       }

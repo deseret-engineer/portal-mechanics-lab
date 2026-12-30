@@ -1,4 +1,12 @@
-import { cycleMs, speedLabel, frameAt, positionAt } from './playback.js';
+import {
+  cycleMs,
+  speedText,
+  parseSpeed,
+  validRate,
+  fixedRate,
+  frameAt,
+  positionAt,
+} from './playback.js';
 import { exportGif } from './export.js';
 import { renderStitched } from './stitched.js';
 import { experimentHash, metricOptions, publicExperimentURL, readExperiment } from './share.js';
@@ -64,6 +72,8 @@ let runs = {},
   hits = [],
   graphFrame = () => 0,
   cursor = 0;
+let playbackRate = '1';
+const homeHash = experimentHash({ settings: defaults, comparing: true });
 let playing = true,
   phase = 0,
   previous = 0,
@@ -134,11 +144,11 @@ function writeLink() {
     comparing,
     cell,
     peak: meters.peak,
-    rate: $('rate').value,
+    rate: playbackRate,
     metric: $('metric').value,
     frame: playing ? null : cursor,
   });
-  if (hash !== location.hash && !(hash === '#v=1&compare=1' && !location.hash)) {
+  if (hash !== location.hash && !(hash === homeHash && !location.hash)) {
     try {
       history.replaceState(history.state, '', hash);
     } catch {
@@ -152,19 +162,18 @@ let cancelExport;
 function openLink() {
   cancelExport?.();
   clearTimeout(linkTimer);
-  const rates = [...$('rate').options].map((o) => o.value);
   let view;
   try {
-    view = readExperiment(location.hash, rates);
+    view = readExperiment(location.hash);
   } catch {
-    view = readExperiment('', rates);
+    view = readExperiment('');
     message('Invalid experiment link. Showing defaults.');
   }
   settings = view.settings;
   comparing = view.comparing;
   cell = view.cell;
   meters.peak = view.peak;
-  $('rate').value = view.rate;
+  playbackRate = view.rate;
   recalculate(view.frame === null);
   if (view.frame !== null) seek(view.frame);
   $('metric').value = view.metric;
@@ -306,13 +315,14 @@ function setPlaying(value) {
 }
 let showingTail;
 function updateRates() {
-  const rate = $('rate');
+  const field = $('rate');
   showingTail = !!timing.split && cursor >= timing.split;
-  for (const option of rate.options)
-    option.textContent = speedLabel(settings, timing, option.value, cursor);
+  // Never replace a partial edit when the player moves past the split.
+  if (document.activeElement !== field)
+    field.defaultValue = field.value = speedText(settings, timing, playbackRate, cursor);
   const label = document.querySelector('[for=basic-loop]');
   if (label) {
-    label.textContent = rate.value === '1' ? 'Playback loop' : 'Custom loop';
+    label.textContent = playbackRate === '1' ? 'Playback loop' : 'Custom loop';
     label.title = 'Editing sets the playback length, including the end hold.';
   }
 }
@@ -320,7 +330,7 @@ function seek(frame) {
   requested = null;
   cursor = Math.min(end(), Math.max(0, frame));
   updateLink();
-  phase = (1 - settings.hold / 100) * positionAt(timing, $('rate').value, cursor);
+  phase = (1 - settings.hold / 100) * positionAt(timing, playbackRate, cursor);
   if (showingTail !== (!!timing.split && cursor >= timing.split)) updateRates();
   previous = 0;
   invalidate();
@@ -422,13 +432,13 @@ function numericField(key, target, quick) {
         message('Choose a value between ' + lo + ' and ' + hi + '.');
         return;
       }
-      if (settings[key] === +value) return;
+      if (settings[key] === +value && (key !== 'loop' || playbackRate === '1')) return;
       settings[key] = +value;
       slider.value = value;
       rangeFill(slider);
       if (key !== 'loop') recalculate();
       else {
-        $('rate').value = '1';
+        playbackRate = '1';
         updateRates();
         seek(cursor);
       }
@@ -734,13 +744,16 @@ function tick(now) {
       message('This crossing did not occur during the run.');
     }
   }
-  const rate = $('rate').value;
-  // A real-time run needs every snapshot ready before its clock starts.
-  const canPlay = playing && ready >= cursor && (rate !== 'realtime' || ready === end());
+  const rate = playbackRate;
+  // Fixed speeds need every snapshot ready before the clock starts.
+  const canPlay = playing && ready >= cursor && (!fixedRate(rate) || ready === end());
   if (canPlay) {
     const step = previous ? Math.max(0, now - previous) : 0;
     const fraction = 1 - settings.hold / 100;
-    phase += (rate === 'realtime' ? step : Math.min(120, step)) / cycleMs(settings, timing, rate);
+    const period = cycleMs(settings, timing, rate);
+    const elapsed = fixedRate(rate) ? step : Math.min(120, step);
+    // Reduce elapsed time before division for extremely fast repeating runs.
+    phase += (settings.repeat && elapsed > period ? elapsed % period : elapsed) / period;
     if (phase >= 1 && ready === end()) {
       if (settings.repeat) phase %= 1;
       else {
@@ -780,15 +793,31 @@ $('syncTime').onchange = () => {
   settings.syncTime = $('syncTime').checked;
   updateLink();
 };
-$('rate').onchange = () => {
+const rateField = $('rate');
+rateField.onfocus = () => rateField.select();
+rateField.onkeydown = (event) => {
+  if (event.key === 'Enter') rateField.blur();
+  else if (event.key === 'Escape') {
+    rateField.value = rateField.defaultValue;
+    rateField.blur();
+  }
+};
+rateField.onblur = () => {
+  if (rateField.value !== rateField.defaultValue) {
+    const next = parseSpeed(rateField.value);
+    if (next === null) message('Enter a speed greater than 0. Use 1 for real time.');
+    else if (next !== playbackRate) {
+      playbackRate = next;
+      seek(cursor);
+      if (next === 'realtime' && timing.duration < 17)
+        message(
+          'This run lasts ' +
+            timing.duration.toFixed(2) +
+            ' ms. Some frames may pass between screen refreshes.',
+        );
+    }
+  }
   updateRates();
-  seek(cursor);
-  if ($('rate').value === 'realtime' && timing.duration < 17)
-    message(
-      'This run lasts ' +
-        timing.duration.toFixed(2) +
-        ' ms. Some frames may pass between screen refreshes.',
-    );
 };
 $('compare').onclick = () => {
   comparing = !comparing;
@@ -877,7 +906,7 @@ $('reset').onclick = () => {
   meters.peak = false;
   cell = 0;
   comparing = true;
-  $('rate').value = 1;
+  playbackRate = '1';
   recalculate(true);
 };
 const labels = {
@@ -913,7 +942,7 @@ for (const b of document.querySelectorAll('[data-demo]')) {
       ...preset,
     };
     comparing = false;
-    $('rate').value = '1';
+    playbackRate = '1';
     recalculate(true);
     if (document.querySelector('.stage').getBoundingClientRect().top < 0)
       document.querySelector('.stage').scrollIntoView({ block: 'start' });
@@ -1200,7 +1229,7 @@ $('exportGif').onclick = () => {
     timing,
     runs,
     compare: comparing,
-    rate: $('rate').value,
+    rate: playbackRate,
     selection: settings.object === 'sensor' ? cell : comparing ? null : selected,
     peak: meters.peak,
     ready() {
@@ -1210,21 +1239,12 @@ $('exportGif').onclick = () => {
       if (failed) throw Error(failed);
       return countThrough() === end();
     },
-    done(error, blob) {
+    done(error) {
       cancelExport = null;
       previous = 0;
       lastPaint = [];
       invalidate();
       if (error) message(error);
-      if (blob)
-        message(
-          'GIF ready · ' +
-            (blob.size / 1e6).toFixed(2) +
-            ' MB' +
-            (cycleMs(settings, timing, $('rate').value) < 40
-              ? ' · Minimum GIF duration 40 ms'
-              : ''),
-        );
     },
   });
 };
@@ -1232,7 +1252,7 @@ $('save').onclick = () => {
   const file = {
     format: 'Portal Mechanics Lab 1',
     settings,
-    playback: $('rate').value,
+    playback: playbackRate,
     comparing,
     cell,
   };
@@ -1254,7 +1274,7 @@ $('upload').onchange = async (e) => {
     if (
       !['Portal Mechanics Lab 1', 'Portal Debate 1'].includes(saved.format) ||
       typeof saved.comparing !== 'boolean' ||
-      ![...$('rate').options].some((o) => o.value === saved.playback)
+      !validRate(saved.playback)
     )
       throw Error('Choose a simulator settings file.');
     settings = validate({
@@ -1297,7 +1317,7 @@ $('upload').onchange = async (e) => {
       Number.isInteger(saved.cell) && saved.cell >= 0 && saved.cell < settings.cells
         ? saved.cell
         : 0;
-    $('rate').value = saved.playback;
+    playbackRate = saved.playback;
     recalculate(true);
   } catch (error) {
     message(error.message);

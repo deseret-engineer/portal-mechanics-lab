@@ -3,19 +3,23 @@ import assert from 'node:assert/strict';
 import { defaults } from '../src/settings.js';
 import { experimentHash, publicExperimentURL, readExperiment } from '../src/share.js';
 
-const read = (hash) => readExperiment(hash, ['.1', '.25', '.5', '1', '2', '4']);
+const read = readExperiment;
 
 test('The homepage compares all three cases and legacy single-case links stay single', () => {
   const base = read('');
   assert.deepEqual(base.settings, defaults);
   assert.equal(base.frame, null);
   assert.equal(base.comparing, true);
-  assert.equal(experimentHash(base), '#v=1&compare=1');
+  assert.equal(experimentHash(base), '#v=1&loop=4.8&compare=1');
   assert.deepEqual(read(experimentHash(base)), base);
-  assert.deepEqual(read('#v=1'), { ...base, comparing: false });
+  assert.deepEqual(read('#v=1'), {
+    ...base,
+    settings: { ...defaults, loop: 4.6 },
+    comparing: false,
+  });
   assert.equal(read('#v=1&rule=B').comparing, false);
   assert.equal(read('#v=1&compare=0').comparing, false);
-  assert.equal(experimentHash({ ...base, comparing: false }), '#v=1');
+  assert.equal(experimentHash({ ...base, comparing: false }), '#v=1&loop=4.8');
   assert.equal(
     publicExperimentURL('#v=1'),
     'https://deseret-engineer.github.io/portal-mechanics-lab/#v=1',
@@ -110,4 +114,13 @@ test('Sand shape and density round-trip with the same grain pattern', () => {
   assert.deepEqual(read(experimentHash(state)), state);
   assert.throws(() => read('#v=1&object=sand&sandShape=other'));
   assert.throws(() => read('#v=1&object=sand&grainsAcross=301'));
+});
+
+test('links keep absolute speeds distinct from legacy loop factors', () => {
+  for (const rate of ['realtime', '0.00465x', '2x', '2', '.25']) {
+    const base = { ...read(''), rate };
+    assert.deepEqual(read(experimentHash(base)), base);
+  }
+  assert.throws(() => read('#v=1&rate=-1x'));
+  assert.throws(() => read('#v=1&rate=1e500x'));
 });

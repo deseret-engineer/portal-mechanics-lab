@@ -1,6 +1,9 @@
 import { defaults, validate } from './settings.js';
+import { validRate } from './playback.js';
 
-const publicLab = 'https://deseret-engineer.github.io/portal-mechanics-lab/';
+// Existing v1 links with no loop parameter always meant 4.6 seconds.
+const linkDefaults = { ...defaults, loop: 4.6 };
+export const publicLab = 'https://deseret-engineer.github.io/portal-mechanics-lab/';
 
 // These names appear in shared links. Keep the first metric the default
 // for each object, including the Moon's surface reference frame.
@@ -20,7 +23,7 @@ export function metricOptions(settings) {
 // defaults and never include a filename, an origin or any simulation data.
 export function experimentHash({ settings, comparing, rate, cell, peak, metric, frame }) {
   const params = new URLSearchParams({ v: '1' });
-  for (const [key, base] of Object.entries(defaults)) {
+  for (const [key, base] of Object.entries(linkDefaults)) {
     const value = settings[key];
     if (
       value !== base ||
@@ -53,11 +56,11 @@ function readLinkValue(base, value) {
   return value;
 }
 
-export function readExperiment(hash, rates) {
+export function readExperiment(hash) {
   if (hash.length > 4096) throw Error('Experiment link too long.');
   const params = new URLSearchParams(hash.slice(1));
   if (hash && params.get('v') !== '1') throw Error('Unsupported link version.');
-  const changes = { ...defaults };
+  const changes = { ...(hash ? linkDefaults : defaults) };
   const viewKeys = ['v', 'compare', 'rate', 'cell', 'peak', 'metric', 'frame'];
   const seen = new Set();
   for (const [key, value] of params) {
@@ -76,7 +79,7 @@ export function readExperiment(hash, rates) {
   const cell = readLinkValue(1, params.get('cell') ?? '1') - 1;
   const frame = params.has('frame') ? readLinkValue(0, params.get('frame')) : null;
   if (
-    !rates.includes(rate) ||
+    !validRate(rate) ||
     !available.includes(metric) ||
     !Number.isInteger(cell) ||
     cell < 0 ||

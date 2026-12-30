@@ -63,7 +63,7 @@
           <button id="help" data-icon="help">How it works</button>
           <button id="load" data-icon="load" title="Load a settings file">Load</button>
           <button id="save" data-icon="save" title="Save a settings file">Save</button>
-          <button id="exportGif" data-icon="film" title="Download a GIF of the full run with all open simulation views">Export GIF</button>
+          <button id="exportGif" data-icon="film" title="Preview a GIF of all open simulation views">Export GIF</button>
           <button
             id="copyLink"
             class="primary"
@@ -90,8 +90,10 @@
         <button id="gifCancel" type="button">Cancel</button>
       </div>
       <canvas id="gifPreview" aria-label="Animation preview" hidden></canvas>
+      <img id="gifResult" alt="Animated simulation" hidden />
       <div class="gifFoot">
         <span id="gifStatus"></span>
+        <a id="gifSave" hidden download>Save GIF</a>
         <progress id="gifProgress" aria-label="GIF export progress"></progress>
       </div>
     </dialog>
@@ -165,15 +167,11 @@
             value="0"
           />
           <output id="clock">0.00 ms</output>
-          <select id="rate" aria-label="Playback speed relative to real time" title="Playback speed relative to real time">
-            <option value=".1"></option>
-            <option value=".25"></option>
-            <option value=".5"></option>
-            <option value="1" selected></option>
-            <option value="2"></option>
-            <option value="4"></option>
-            <option value="realtime">1× Real time</option>
-          </select>
+          <label class="rateBox" title="Playback speed relative to real time. Enter 1 for real time.">
+            <input id="rate" type="text" inputmode="decimal" autocomplete="off" spellcheck="false"
+              value="0.001" aria-label="Playback speed relative to real time" />
+            <span aria-hidden="true">×</span>
+          </label>
           <button
             id="repeat"
             data-icon="loop"
@@ -351,11 +349,12 @@
         </p>
         <p>
           Opening width and offset are percentages of the object’s size. More settings controls
-          simulated time. Speeds are relative to real time. Choose 1× to follow the simulated clock.
+          simulated time. Speeds are relative to real time. Enter 1 for real time or 0.001 for slow motion.
           Editing the loop sets the total playback time, including the end hold.
         </p>
         <p>
-          <b>Export GIF</b> downloads the full run with the open simulation views, playback speed and end hold.
+          <b>Export GIF</b> previews the full run with all open simulation views. Right-click or
+          press and hold the GIF to copy or save it.
           <b>Copy link</b> shares the setup. Pause first to include the exact frame. Save and Load
           use local files.
         </p>

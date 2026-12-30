@@ -722,9 +722,6 @@ summary {
     width: 33px;
     height: 33px;
   }
-  #rate {
-    padding: 5px 2px;
-  }
   aside {
     display: block;
   }
@@ -1711,6 +1708,39 @@ input[type='range'] {
 #gifDialog {
   width: min(438px, 92vw);
 }
+#gifDialog.complete {
+  width: min(930px, 94vw);
+}
+#gifResult {
+  display: block;
+  margin: auto;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: max(120px, calc(90dvh - 162px));
+  -webkit-touch-callout: default;
+}
+.complete .gifFoot {
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--dim);
+  font-weight: 500;
+}
+#gifSave {
+  padding: 9px 13px;
+  color: white;
+  background: var(--blue);
+  border-radius: 5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+#gifSave:hover {
+  background: #1046bd;
+}
 #gifPreview {
   display: block;
   width: 100%;
@@ -1774,14 +1804,37 @@ input[type='range'] {
     font-size: 14px;
   }
 }
+.rateBox {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 9px;
+  color: var(--dim);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  cursor: text;
+  font-size: 13px;
+  font-weight: 600;
+}
+.rateBox:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px var(--pale);
+}
 #rate {
-  width: 120px;
-  font-variant-numeric: tabular-nums;
+  border: 0;
+  outline: none;
+  padding: 0;
+  width: 9ch;
+  text-align: right;
+  background: transparent;
+  color: var(--ink);
+  font-family: ui-monospace, 'Liberation Mono', monospace;
 }
 @media (max-width: 660px) {
-  #rate {
-    width: 103px;
+  .rateBox {
     font-size: 12px;
+    padding: 6px;
   }
 }
 @media (max-width: 435px) {
@@ -1802,7 +1855,7 @@ input[type='range'] {
     grid-column: 1;
     grid-row: 2;
   }
-  #rate {
+  .rateBox {
     grid-column: 2/4;
     grid-row: 2;
     justify-self: end;

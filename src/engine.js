@@ -1,6 +1,6 @@
 import { aperture } from './portal.js';
 import { contacts } from './contact.js';
-import { hinges } from './can.js';
+import { canShell } from './can.js';
 import { flight, scheduler } from './flight.js';
 import { accelerometer } from './sensor.js';
 import { geometry, plan, airField } from './geometry.js';
@@ -27,12 +27,12 @@ export function simulation(p) {
   const sand = p.object === 'sand',
     moon = p.scene === 'moon';
   const impact = p.scene === 'plate';
-  const wave = p.stiffness / h,
+  const wave = timing.materialSpeed / h,
     k = wave * wave,
     c = p.drag * wave;
   const can = p.object === 'can';
   const collide = contacts(p, body, h, k, c);
-  const bend = can ? hinges(p, body, h, k, c) : null;
+  const shell = can ? canShell(p, body, h, k, c) : null;
   const gate = aperture(p, axes, x, z, u, v, transferred);
   const wind = airField(p, axes);
   const coast = flight(p, axes, timing, x, z, u, v, null, h / 2, () => {
@@ -91,7 +91,7 @@ export function simulation(p) {
     fz.fill(0);
     pairs = collide(u, v, fx, fz, transferred);
     peakPairs = Math.max(peakPairs, pairs);
-    if (bend) bend(u, v, fx, fz, strain, plastic);
+    if (shell) shell.apply(u, v, fx, fz, strain, plastic);
     // Keep the hot spring loop free of edge checks. Only split the
     // range for links whose path might wrap around a rim.
     let start = 0;
@@ -193,7 +193,7 @@ export function simulation(p) {
   // incoming flow. Partial airflow, contact and cohesion need substeps.
   const core = x.every((X) => Math.abs(X) <= axes.half * 0.75);
   const terminal = Math.max(0, p.speed + sourceGravity / p.air);
-  const initialFlight = p.fast && !can && (!sand || !p.cohesion) && (!moon || core);
+  const initialFlight = p.fast && (!sand || !p.cohesion) && (!moon || core);
   const approach = (dt, v0) =>
     moon
       ? terminal * dt + ((terminal - v0) * Math.expm1(-p.air * dt)) / p.air
@@ -273,6 +273,8 @@ export function simulation(p) {
     return {
       frame: frame++,
       spacing: h,
+      shortening: shell?.shortening(),
+      rim: body.rim,
       t,
       events,
       data,

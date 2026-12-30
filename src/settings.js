@@ -31,6 +31,9 @@ export const controls = {
   resolution: ['Particles per side', '', 80, 12, 160, 1],
   wall: ['Wall thickness', 'rows', 4, 1, 60, 1],
   shell: ['Wall gauge', '×', 1, 0.25, 6, 0.05],
+  canWave: ['Wall wave speed', 'm/s', 2000, 100, 5000, 10],
+  hoop: ['Hoop stiffness', '×', 1, 0, 3, 0.05],
+  ends: ['End stiffness', '×', 1, 0, 3, 0.05],
   bend: ['Hinge yield angle', '°', 7, 1, 60, 1],
   opening: ['Opening width', '%', 150, 10, 300, 1],
   offset: ['Object offset', '%', 0, -200, 200, 1],
@@ -83,6 +86,7 @@ export const defaults = {
   focus: true,
   syncTime: true,
   stitched: false,
+  anchor: 'object',
   repeat: true,
   heat: true,
   arrows: true,
@@ -100,7 +104,13 @@ export function validate(input) {
   for (const [k, base] of Object.entries(defaults)) {
     const value = input[k],
       spec = controls[k];
-    const options = { object: bodies, scene: setups, rule: rules, sandShape: sandShapes }[k];
+    const options = {
+      object: bodies,
+      scene: setups,
+      rule: rules,
+      sandShape: sandShapes,
+      anchor: { object: true, portal: true },
+    }[k];
     const invalid =
       typeof value !== typeof base ||
       (k === 'grainsAcross' && value !== 0 && value < 12) ||

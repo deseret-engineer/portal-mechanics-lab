@@ -9,6 +9,7 @@ export function metricOptions(settings) {
   const available = sensor
     ? ['reading', 'offset', 'speed', 'normal', 'progress']
     : ['speed', 'normal', 'progress', 'width'];
+  if (settings.object === 'can') available.push('shortening');
   if (!sensor && settings.object !== 'sand') available.push('strain');
   available.push('relativeSpeed', 'rimHits', 'faceHits', 'pairs');
   if (settings.scene === 'moon') available.splice(sensor ? 2 : 0, 0, 'localSpeed');
@@ -21,7 +22,11 @@ export function experimentHash({ settings, comparing, rate, cell, peak, metric, 
   const params = new URLSearchParams({ v: '1' });
   for (const [key, base] of Object.entries(defaults)) {
     const value = settings[key];
-    if (value !== base) params.set(key, typeof base === 'boolean' ? +value : value);
+    if (
+      value !== base ||
+      (key === 'canWave' && settings.object === 'can' && settings.stiffness !== defaults.stiffness)
+    )
+      params.set(key, typeof base === 'boolean' ? +value : value);
   }
   if (comparing) params.set('compare', 1);
   if (rate && rate !== '1') params.set('rate', rate);
@@ -61,6 +66,9 @@ export function readExperiment(hash, rates) {
     if (Object.hasOwn(defaults, key)) changes[key] = readLinkValue(defaults[key], value);
     else if (!viewKeys.includes(key)) throw Error('Unknown setting.');
   }
+  // Links from the original shell shared wave speed with solid objects.
+  if (changes.object === 'can' && !seen.has('canWave') && seen.has('stiffness'))
+    changes.canWave = changes.stiffness;
   const settings = validate(changes);
   const rate = params.get('rate') ?? '1';
   const available = metricOptions(settings);

@@ -315,6 +315,35 @@ export function palette(p) {
   });
 }
 
+// Look into the cut cylinder. Its far wall lies behind the section and
+// follows the actual rolled rim, folds and domed foot. Clip this surface
+// against the same transfer flags and interpolated seam as the cut edges.
+function canInterior(b, f, right, project, dark) {
+  const { c, ramp } = b;
+  const d = f.data,
+    [left, rightLip] = f.rim;
+  const a = left * 4,
+    end = rightLip * 4;
+  const [x, y] = project(d[a], d[a + 1], f.t);
+  const [X, Y] = project(d[end], d[end + 1], f.t);
+  const paint = dark
+    ? ['#accff97a', '#cfeaff39', '#a6c8ed20', '#dfefff35', '#b3d1ff61']
+    : ['#4b6b8bac', '#a2b9d675', '#e6effaaa', '#b0c1d37d', '#607f9fb5'];
+  c.beginPath();
+  for (let j = end, i = a; i <= end; j = i, i += 4) {
+    const prev = right === null || !!d[j + 3] === right;
+    const next = right === null || !!d[i + 3] === right;
+    if (prev !== next) {
+      const t = Math.abs(d[j + 1]) / (Math.abs(d[j + 1]) + Math.abs(d[i + 1]) || 1);
+      c.lineTo(...project(d[j] + (d[i] - d[j]) * t, 0, f.t));
+    }
+    if (next) c.lineTo(...project(d[i], d[i + 1], f.t));
+  }
+  c.closePath();
+  c.fillStyle = ramp(x, y, X, Y, ...paint);
+  c.fill();
+}
+
 // A null side draws every node in the shared, unfolded coordinate system.
 export function material(b, view, p, f, right, colors, hits, selection) {
   const { c, line } = b;
@@ -335,6 +364,7 @@ export function material(b, view, p, f, right, colors, hits, selection) {
   // Bucket by tint and fill a single path per shade. Overlapping particles
   // retain their coverage even at fractional pixel spacing.
   if (p.object === 'can') {
+    canInterior(b, f, right, project, dark);
     // Preserve the open lid. Join only consecutive stations of the same
     // shell, clipping a link at the seam when its ends are in different views.
     const w = Math.max(2.2, 2 * r),

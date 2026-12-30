@@ -278,6 +278,24 @@ try {
     await seek(105);
     assert.equal(await page.locator('[data-id=' + obj + ']').getAttribute('aria-pressed'), 'true');
   }
+  assert.match(await page.innerText('#metrics'), /Shortening/);
+  await page.selectOption('#metric', 'shortening');
+  await page.waitForFunction(() =>
+    document.querySelector('#graphNote').textContent.includes('rebound'),
+  );
+  await click('advanced');
+  await page.fill('#edit-hoop', '1.2');
+  await page.fill('#edit-ends', '0.8');
+  await page.fill('#edit-canWave', '1850');
+  await page.click('#editor button[type=submit]');
+  await settle();
+  await page.waitForFunction(
+    () =>
+      location.hash.includes('hoop=1.2') &&
+      location.hash.includes('ends=0.8') &&
+      location.hash.includes('canWave=1850'),
+  );
+  console.log('Can shell controls, shortening metric and link passed');
   await option('sand');
   await option('press');
   await option('B');
@@ -333,9 +351,37 @@ try {
   await seek(41);
   await click('stitched');
   await page.waitForFunction(() => document.querySelector('#stitchedScene').dataset.frame === '41');
-  await page.waitForFunction(() => location.hash.includes('stitched=1'));
+  assert.ok(await page.isChecked('#anchorObject'));
+  const hoopPosition = () =>
+    page.locator('#stitchedScene').evaluate((canvas) => {
+      const { width, height } = canvas;
+      const data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+      let min = height,
+        max = 0;
+      for (let y = Math.ceil(height * 0.14); y < height * 0.86; y++) {
+        for (let x = 0; x < width; x++) {
+          const j = (y * width + x) * 4;
+          const r = data[j],
+            g = data[j + 1],
+            b = data[j + 2];
+          if ((b > 230 && g < 157 && r < 80) || (r > 246 && g < 162 && g > 96 && b < 74)) {
+            min = Math.min(min, y);
+            max = Math.max(max, y);
+          }
+        }
+      }
+      return (min + max) / 2 / height;
+    });
+  const follow = await hoopPosition();
+  assert.ok(Math.abs(follow - 0.5) > 0.03);
+  await click('anchorPortal');
+  await page.waitForFunction(() => location.hash.includes('anchor=portal'));
+  assert.ok(Math.abs((await hoopPosition()) - 0.5) < 0.01);
+  assert.equal(await page.inputValue('#timeline'), '41');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play');
   const shared = new URL(page.url()).hash;
   assert.match(shared, /sandShape=ring/);
+  assert.match(shared, /stitched=1/);
   assert.match(shared, /frame=41/);
   assert.match(shared, /grainsAcross=66/);
   await page.evaluate(() =>
@@ -350,6 +396,8 @@ try {
   await page.reload();
   await page.waitForFunction(() => document.querySelector('#stitchedScene').dataset.frame === '41');
   assert.equal(await page.isChecked('#stitched'), true);
+  assert.ok(await page.isChecked('#anchorPortal'));
+  assert.ok(Math.abs((await hoopPosition()) - 0.5) < 0.01);
   assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play');
   assert.equal(await page.inputValue('#timeline'), '41');
   const pixels = await page.locator('#stitchedScene').evaluate((c) => {
@@ -378,11 +426,16 @@ try {
   assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
   await seek(88);
   assert.equal(await page.getAttribute('#stitchedScene', 'data-frame'), '88');
+  assert.ok(await page.isChecked('#anchorPortal'));
+  await click('anchorObject');
+  await page.waitForFunction(() => !location.hash.includes('anchor='));
+  assert.ok(await page.isChecked('#anchorObject'));
   await click('stitched');
+  assert.equal(await page.isVisible('#stitchAnchors'), false);
   assert.equal(await page.isVisible('#stitchedScene'), false);
   assert.equal(await page.inputValue('#timeline'), '88');
   console.log(
-    'Stitched hoop, sand shapes, deep links, paused reload and clipboard fallback passed',
+    'Stitched anchors, sand shapes, deep links, paused reload and clipboard fallback passed',
   );
   assert.deepEqual(errors, []);
   console.log('Playback, compare, tracker, presets, controls, saved run and layouts passed.');

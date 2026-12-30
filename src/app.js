@@ -443,9 +443,18 @@ function sync() {
 
 function syncStitch() {
   $('stitched').checked = settings.stitched;
+  $('stitchHint').hidden = settings.stitched;
+  $('stitchAnchors').hidden = !settings.stitched;
+  $('anchorObject').checked = settings.anchor === 'object';
+  $('anchorPortal').checked = settings.anchor === 'portal';
   $('stitchedScene').hidden = !settings.stitched;
   $('stitchedScene').classList.toggle('parallel', comparing);
 }
+$('stitchAnchors').onchange = (event) => {
+  settings.anchor = event.target.value;
+  redraw = true;
+  updateLink();
+};
 $('stitched').onchange = () => {
   settings.stitched = $('stitched').checked;
   syncStitch();
@@ -494,6 +503,7 @@ function render() {
     darkMode,
     settings.zoom,
     settings.stitched,
+    settings.anchor,
     $('stitchedScene').clientWidth,
     $('stitchedScene').clientHeight,
     canvas.clientWidth,
@@ -571,7 +581,9 @@ function render() {
         ? stat('Axial load', f.readings[cell] / 9.80665, 'g')
         : settings.object === 'sand'
           ? stat('Spread', f.width, 'mm')
-          : stat('Peak strain', f.peak * 100, '%'));
+          : settings.object === 'can'
+            ? stat('Shortening', f.shortening, '%')
+            : stat('Peak strain', f.peak * 100, '%'));
   }
   $('first').disabled = run.first == null && run.frames.length === timing.frames;
   $('last').disabled = run.last == null && run.frames.length === timing.frames;
@@ -776,7 +788,13 @@ for (const b of document.querySelectorAll('[data-demo]')) {
       sensor: { scene: 'floor', angle: 35, rule: 'C', spring: 2200, damping: 0.14 },
     }[object];
     cell = 0;
-    settings = { ...defaults, object, stitched: settings.stitched, ...preset };
+    settings = {
+      ...defaults,
+      object,
+      stitched: settings.stitched,
+      anchor: settings.anchor,
+      ...preset,
+    };
     comparing = false;
     $('rate').value = '1';
     recalculate(true);
@@ -934,9 +952,9 @@ function openSettings() {
   if (obj === 'can')
     group(
       'Can shell',
-      ['shell', 'bend'],
+      ['shell', 'bend', 'hoop', 'ends', 'canWave'],
       true,
-      'Thicker walls resist bending. Hinges crease beyond the yield angle.',
+      'Hoops resist changes in diameter. The lid and base distribute the load.',
     );
   group(
     'Object and surroundings',
@@ -971,7 +989,7 @@ function openSettings() {
       sand
         ? ['stiffness', 'drag']
         : [
-            'stiffness',
+            obj !== 'can' && 'stiffness',
             'drag',
             obj !== 'can' && 'shear',
             'yieldAt',
@@ -1090,6 +1108,7 @@ $('upload').onchange = async (e) => {
     settings = validate({
       syncTime: true,
       stitched: false,
+      anchor: defaults.anchor,
       opening: defaults.opening,
       offset: defaults.offset,
       fast: defaults.fast,
@@ -1103,6 +1122,12 @@ $('upload').onchange = async (e) => {
       bounce: defaults.bounce,
       cohesion: defaults.cohesion,
       bend: defaults.bend,
+      canWave:
+        saved.settings.object === 'can' && saved.settings.stiffness !== defaults.stiffness
+          ? saved.settings.stiffness
+          : defaults.canWave,
+      hoop: defaults.hoop,
+      ends: defaults.ends,
       cells: defaults.cells,
       railSpeed: defaults.railSpeed,
       fullScale: defaults.fullScale,

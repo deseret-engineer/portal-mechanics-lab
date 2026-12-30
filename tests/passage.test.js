@@ -114,3 +114,34 @@ test('Uniform air approach solves drag and gravity up to the first contact', () 
   assert.equal(f.total, 0);
   assert.ok(Math.abs(f.data[1] - expected) < 1e-5);
 });
+
+test('Stitched anchors keep the selected reference centered through off-axis motion', () => {
+  const w = 481,
+    h = 295;
+  const p = { ...defaults, stitched: true };
+  const frames = [
+    [-80, -195, 120, -10],
+    [-40, -60, 170, 110],
+    [4500, 2100, 4600, 2300],
+  ].map(([x1, z1, x2, z2]) => ({
+    spacing: 1,
+    data: new Float32Array([x1, z1, 0, 0, x2, z2, 0, 1]),
+  }));
+  for (const frame of frames) {
+    const { data: d } = frame;
+    const body = stitchedCamera(p, frame, w, h);
+    const portal = stitchedCamera({ ...p, anchor: 'portal' }, frame, w, h);
+    assert.deepEqual(body.source((d[0] + d[4]) / 2, (d[1] + d[5]) / 2), [w / 2, h / 2]);
+    assert.deepEqual(portal.source(0, 0), [w / 2, h / 2]);
+    for (const camera of [body, portal]) {
+      for (let i = 0; i < d.length; i += 4) {
+        const [x, y] = camera.source(d[i], d[i + 1]);
+        assert.ok(x > 0 && x < w && y > 0 && y < h);
+      }
+    }
+  }
+  const shared = stitchedCamera({ ...p, anchor: 'portal' }, frames[0], w, h, frames);
+  const scales = frames.map((f) => stitchedCamera({ ...p, anchor: 'portal' }, f, w, h).k);
+  assert.equal(scales[0], scales[1]);
+  assert.equal(shared.k, Math.min(...scales));
+});

@@ -19,6 +19,11 @@ export const traces = {
   relativeSpeed: ['Speed relative to blue', 'm/s', 'Exit group speed relative to blue.'],
   normal: ['Velocity away from blue', 'm/s', 'Signed velocity perpendicular to blue.'],
   progress: ['Transferred', '%', 'Fraction through by particle count or sensor mass.'],
+  shortening: [
+    'Can shortening',
+    '%',
+    'Loss of distance between the lid and base. A drop after impact shows rebound.',
+  ],
   strain: ['Peak plastic strain', '%', 'Largest permanent stretch or fold estimate.'],
   width: [
     'Spread along the opening',
@@ -71,7 +76,7 @@ export function explain(p, f, last, cell = 0) {
   }
   if (f.hit) {
     if (p.object === 'can')
-      return 'The plate compresses the shell. Warm hinges have permanently folded.';
+      return 'The walls buckle between the reinforced ends. Warm colors show permanent deformation.';
     return p.object === 'sand'
       ? 'Contact with the plate spreads grains sideways.'
       : 'The plate stops the front while the rear compresses it.';

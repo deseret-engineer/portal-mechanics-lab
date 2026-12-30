@@ -7,6 +7,15 @@ export function contacts(p, body, h, k, c) {
     can = p.object === 'can',
     lattice = p.object === 'solid' || p.object === 'tube';
   const diameter = h * (sand ? 1 : can ? 0.94 : 0.91);
+  // At coarse resolutions two samples around the rolled seam can be
+  // closer than a nominal wall element even before a load is applied.
+  // Limit that pair's clearance to its own undeformed separation.
+  const foldGap = can && body.gauge ? new Float64Array(n) : null;
+  if (foldGap)
+    for (let i = 2; i < n; i++) {
+      const rest = Math.hypot(x[i] - x[i - 2], z[i] - z[i - 2]);
+      foldGap[i] = Math.min(diameter, rest * (1 - 1e-9));
+    }
   const sticky = sand && p.cohesion > 0,
     range = diameter * (sticky ? 1.16 : 1);
   const pad = (lattice ? 0.7 : sand ? 0.59 : 0.42) * h,
@@ -140,6 +149,8 @@ export function contacts(p, body, h, k, c) {
       // the entrance. Only couple different sides through the open seam.
       if (passed[i] !== passed[j] && (passed[i] ? z[i] < 0 || z[j] > 0 : z[j] < 0 || z[i] > 0))
         continue;
+      const gap = foldGap && i - j === 2 ? foldGap[i] : diameter;
+      if (can && squared >= gap * gap) continue;
       const d = Math.sqrt(squared);
       if (d > eps) {
         dx /= d;
@@ -154,7 +165,7 @@ export function contacts(p, body, h, k, c) {
       if (impulse) {
         // In unconfined, dry flight, separate overlapping grains and
         // exchange normal and friction impulses with equal unit masses.
-        const shift = (diameter - d) * 0.5;
+        const shift = (gap - d) * 0.5;
         const kick = Math.max(0, -0.5 * (1 + p.bounce * 0.01) * rate);
         const slip = Math.max(-mu * kick, Math.min(mu * kick, 0.5 * (dv * dx - du * dz)));
         x[i] -= dx * shift;
@@ -170,7 +181,7 @@ export function contacts(p, body, h, k, c) {
         count++;
         continue;
       }
-      const compression = Math.max(0, k * (diameter - d) - damping * rate);
+      const compression = Math.max(0, k * (gap - d) - damping * rate);
       const attraction = strength * Math.min(1, (range - d) / (0.16 * h));
       const pressure = compression - attraction;
       const limit = mu * (compression + attraction);

@@ -27,11 +27,19 @@ These rules apply at transfer. Bonds, collisions, gravity and air can change vel
 
 ## Stitched view
 
-[Compare a square under the press](https://deseret-engineer.github.io/portal-mechanics-lab/#v=1&object=solid&rule=B&stitched=1&frame=47&compare=1&resolution=42) · [Watch the lunar crossing](https://deseret-engineer.github.io/portal-mechanics-lab/#v=1&scene=moon&angle=90&stitched=1&frame=56) · [Try a ring of sand](https://deseret-engineer.github.io/portal-mechanics-lab/#v=1&object=sand&sandShape=ring&grainsAcross=105&opening=220&stitched=1&frame=41)
+[Compare a square under the press](https://deseret-engineer.github.io/portal-mechanics-lab/#v=1&object=solid&rule=B&stitched=1&anchor=portal&frame=47&compare=1&resolution=42) · [Watch the lunar crossing](https://deseret-engineer.github.io/portal-mechanics-lab/#v=1&scene=moon&angle=90&stitched=1&frame=56) · [Try a ring of sand](https://deseret-engineer.github.io/portal-mechanics-lab/#v=1&object=sand&sandShape=ring&grainsAcross=105&opening=220&stitched=1&frame=41)
 
 ![Stitched view of the same square under the three transfer rules](docs/stitched.png)
 
-This camera follows the material in the solver’s common coordinates. Its scale adjusts independently for each case. The main comparison cameras share their scale for distance comparisons.
+**Object** centers the material’s bounding box. Each case follows its own object. **Portal** centers the hoop and shares one scale across all three cases. The camera zooms out when needed to keep the material visible. Switching anchors preserves the current frame and playback state.
+
+## Empty can
+
+[Inspect the can mid-crush](https://deseret-engineer.github.io/portal-mechanics-lab/#v=1&object=can&scene=plate&angle=0&rule=B&stop=85&stitched=1&metric=shortening&frame=66). Scrub through impact and rebound. **Can shortening** shows the percentage of the original lid-to-base distance lost. Warm colors mark permanent deformation. The shaded rear wall shows the shape of the hollow can.
+
+![Sidewalls beginning to fold between the can ends at the crush plate](docs/can.png)
+
+**More settings → Can shell** adjusts wall gauge, hinge yield, hoop stiffness, end stiffness and wave speed. Set both stiffness multipliers to zero to see how the open profile behaves without the surrounding cylinder and reinforced ends.
 
 ## Sensor stick
 
@@ -70,7 +78,7 @@ The 2D solver uses millimetres and milliseconds, so one millimetre per milliseco
 Only the illuminated segment can transfer a particle. The solver sweeps each particle against the solid end caps and checks its tangent position at crossing. Beyond the caps, material can miss the opening entirely. Floor launch has solid ground outside the mouth. Each particle transfers once. Bonds continue to act across the seam. If a taut bond would cut through a rim, its tension follows two segments around the lip.
 
 - Square and tube particles have damped springs with adjustable plasticity. Non-neighboring regions repel on contact. A buffered spatial hash reuses nearby pairs during common translation.
-- The can is an open cross-section with a recessed lid, rolled edges, shoulders and a domed base. Stretch springs and angular hinges let the sidewalls buckle and retain creases. Gauge controls bending resistance. Colors estimate accumulated permanent deformation.
+- The empty can uses a reduced 2D shell. Paired wall samples approximate the circumferential response as the diameter changes. Separate elastic fits distribute load across the lid and domed base while allowing rotation. The sidewalls bend, crease and contact themselves. The cavity is vented. This approximation omits individual out-of-plane wrinkles, gas pressure and tearing.
 - Sand uses frictional disk contacts. In **More settings → Sand**, choose a pile, box, disk or ring. Enable **Custom grain density** to request 12–300 grains across. The preview shows the effective count. To bound memory, the solver reduces density uniformly above 32,000 grains, or 24,000 with more than 180 frames. Spacing, seed, slope, friction, rebound and cohesion are adjustable.
 - The sensor housing has self-contact between nonadjacent stations. Internal springs use axial compression resistance and travel stops.
 

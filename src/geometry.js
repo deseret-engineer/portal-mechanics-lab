@@ -101,10 +101,11 @@ export function plan(p) {
     p.speed * Math.max(1, p.scene === 'moon' ? p.jet * 0.01 : 1) +
     slip +
     p.gravity * window * 0.001;
+  const materialSpeed = p.object === 'can' ? p.canWave : p.stiffness;
   const springLimit = Math.min(p.steps, 0.28 / (1 + Math.max(0, p.drag - 0.32) * 1.6));
   const rate = sensor
     ? Math.max(p.spring * 1.4, (Math.max(p.railSpeed * 2.6, travel * 3.5) * 16 * p.cells) / L, 30)
-    : Math.max(p.stiffness / springLimit, travel / p.steps) / h;
+    : Math.max(materialSpeed / springLimit, travel / p.steps) / h;
   const iterations = Math.max(1, Math.ceil(rate * interval));
   return {
     h,
@@ -112,12 +113,13 @@ export function plan(p) {
     interval,
     duration,
     iterations,
+    materialSpeed,
     dt: Math.min(1 / rate, interval),
     // Once every particle has crossed, orbital speed is a common drift.
     // Internal forces still need the full material stability bound.
     freeDt: sensor
       ? 1 / rate
-      : Math.min((h * springLimit) / p.stiffness, (h * p.steps) / (travel - slip), interval),
+      : Math.min((h * springLimit) / materialSpeed, (h * p.steps) / (travel - slip), interval),
     window,
     split,
     timeAt,

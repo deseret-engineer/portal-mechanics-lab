@@ -21,23 +21,37 @@ export function joinedBounds(p, frame) {
   return { left: left - margin, right: right + margin, bottom: bottom - margin, top: top + margin };
 }
 
-export function stitchedCamera(p, frame, w, h) {
-  const { left, right, bottom, top } = joinedBounds(p, frame),
-    { half } = geometry(p),
+// The chosen reference stays at the panel center. Fit symmetrically
+// around it so a long flight or an off-center impact never crops material.
+export function stitchedCamera(p, frame, w, h, comparisonFrames = [frame]) {
+  const { half } = geometry(p),
     L = p.size;
-  const cx = (left + right) * 0.5,
+  let cx = 0,
+    cz = 0,
+    extentX,
+    extentZ;
+  if (p.anchor === 'portal') {
+    // Hold one scale through a full crossing and share the widest
+    // bounds across cases. The hoop stays aligned even after one case flies off.
+    extentX = Math.max(half, 0.6 * L);
+    extentZ = L;
+    for (const f of comparisonFrames) {
+      const { left, right, bottom, top } = joinedBounds(p, f);
+      extentX = Math.max(extentX, -left, right);
+      extentZ = Math.max(extentZ, -bottom, top);
+    }
+  } else {
+    const { left, right, bottom, top } = joinedBounds(p, frame);
+    cx = (left + right) * 0.5;
     cz = (bottom + top) * 0.5;
-  // Follow the material and leave room for the hoop on approach. Once
-  // it has passed, keep the object large instead of zooming out forever.
-  const cover = Math.max(L * 0.6, half);
-  const xMin = Math.min(left, cx - Math.max(0.6 * L, Math.min(cover + cx, cover + 0.35 * L)));
-  const xMax = Math.max(right, cx + Math.max(0.6 * L, Math.min(cover - cx, cover + 0.35 * L)));
-  const span = Math.max(L, top - bottom);
-  const zMin = Math.min(bottom, cz - span * 0.5, Math.max(0, cz - span * 0.85));
-  const zMax = Math.max(top, cz + span * 0.5, Math.min(0, cz + span * 0.85));
-  const k = Math.min((w - 38) / (xMax - xMin), (h - 84) / (zMax - zMin));
-  const ox = w * 0.5 - 0.5 * (xMin + xMax) * k,
-    oy = h * 0.5 + 0.5 * (zMin + zMax) * k;
+    // Include the hoop on approach, then let it leave the view while
+    // the camera follows the material over arbitrarily long flights.
+    extentX = Math.max((right - left) * 0.5, 0.6 * L, half + Math.min(Math.abs(cx), 0.35 * L));
+    extentZ = Math.max((top - bottom) * 0.5, 0.5 * L + 0.4 * Math.min(Math.abs(cz), 0.85 * L));
+  }
+  const k = Math.min((w - 38) / (2 * extentX), (h - 84) / (2 * extentZ));
+  const ox = w * 0.5 - cx * k,
+    oy = h * 0.5 + cz * k;
   return {
     k,
     ox,
@@ -107,9 +121,11 @@ export function renderStitched(canvas, p, runs, index, comparison, selection) {
     H = stacked ? h / ids.length : h;
   const ink = dark ? '#d0dfed' : '#30475d';
   const rect = { x: 0, y: 0, w: W, h: H };
+  const frames = ids.map((id) => runs[id].frames[index]);
+  const fixed = p.anchor === 'portal' && stitchedCamera(p, frames[0], W, H, frames);
   ids.forEach((id, col) => {
-    const f = runs[id].frames[index];
-    const view = stitchedCamera(p, f, W, H);
+    const f = frames[col];
+    const view = fixed || stitchedCamera(p, f, W, H);
     c.save();
     c.translate(stacked ? 0 : col * W, stacked ? col * H : 0);
     b.clip(rect);

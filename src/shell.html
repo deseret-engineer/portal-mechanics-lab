@@ -155,37 +155,50 @@
           ></button>
         </div>
         <div id="stitchPanel">
-          <label class="stitchHeader" for="stitched">
-            <svg
-              width="26"
-              height="22"
-              viewBox="0 0 26 22"
-              fill="none"
-              stroke-width="1.8"
-              aria-hidden="true"
-            >
-              <path d="M2 11a11 4.5 0 0 1 22 0" stroke="#2876fa" />
-              <rect
-                x="7"
-                y="2"
-                width="12"
-                height="18"
-                rx="2"
-                stroke="currentColor"
-                fill="var(--paper)"
-              />
-              <path d="M2 11a11 4.5 0 0 0 22 0" stroke="#f48121" />
-            </svg>
-            <strong>Stitched view</strong>
-            <span>Follow the whole object through the opening</span>
+          <div class="stitchHeader">
+            <label class="stitchTitle" for="stitched">
+              <svg
+                width="26"
+                height="22"
+                viewBox="0 0 26 22"
+                fill="none"
+                stroke-width="1.8"
+                aria-hidden="true"
+              >
+                <path d="M2 11a11 4.5 0 0 1 22 0" stroke="#2876fa" />
+                <rect
+                  x="7"
+                  y="2"
+                  width="12"
+                  height="18"
+                  rx="2"
+                  stroke="currentColor"
+                  fill="var(--paper)"
+                />
+                <path d="M2 11a11 4.5 0 0 0 22 0" stroke="#f48121" />
+              </svg>
+              <strong>Stitched view</strong>
+              <span id="stitchHint">Follow the whole object through the opening</span>
+            </label>
+            <div id="stitchAnchors" role="radiogroup" aria-label="Stitched view anchor" hidden>
+              <span>Anchor</span>
+              <label title="Keep the object centered">
+                <input type="radio" name="anchor" value="object" id="anchorObject" checked />
+                <span>Object</span>
+              </label>
+              <label title="Keep the portal centered">
+                <input type="radio" name="anchor" value="portal" id="anchorPortal" />
+                <span>Portal</span>
+              </label>
+            </div>
             <input
               id="stitched"
               type="checkbox"
               role="switch"
               aria-label="Stitched view"
-              aria-controls="stitchedScene"
+              aria-controls="stitchedScene stitchAnchors"
             />
-          </label>
+          </div>
           <canvas
             id="stitchedScene"
             hidden
@@ -298,7 +311,8 @@
         <h3>Stitched view</h3>
         <p>
           Both openings share one hoop. Read from orange to blue, with the exit direction up. The
-          dashed line marks the crossing plane. The camera follows the object.
+          dashed line marks the crossing plane. Anchor to <b>Object</b> to follow the material or
+          <b>Portal</b> to keep the hoop centered. Portal uses one scale across all three cases.
         </p>
         <h3>Inspect a run</h3>
         <p>
@@ -317,9 +331,10 @@
         </p>
         <h3>Materials and sensors</h3>
         <p>
-          Springs link the square and tube across the opening. The can bends at plastic hinges. Sand
-          can start as a pile, box, disk or ring. Adjust grain density in More settings. Warm colors
-          estimate permanent deformation.
+          Springs link the square and tube across the opening. The can’s curved walls resist changes
+          in diameter and crease under load. Shortening tracks the distance lost between the lid and
+          base. Sand can start as a pile, box, disk or ring. Adjust grain density in More settings.
+          Warm colors estimate permanent deformation.
         </p>
         <p>
           Each stick cell has a mass between two segmented springs. Red shows axial load magnitude

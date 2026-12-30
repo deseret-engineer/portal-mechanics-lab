@@ -111,14 +111,24 @@ export function explain(p, f, last, cell = 0) {
       : 'The entrance descends at ' + p.speed + ' m/s.';
   if (p.rule === 'A')
     return p.scene === 'floor'
-      ? 'The exit redirects the fall without changing the speed at crossing.'
+      ? 'The falling object keeps its speed at crossing.'
       : 'The press adds no velocity at crossing. Contact can still accelerate the object.';
   if (p.rule === 'C')
     return 'Each particle matches blue at transfer. Forces can move it afterward.';
   return 'The exit redirects the approach speed with the object.';
 }
 
-export function chart(canvas, runs, keys, metric, index, last, timing, cell = 0) {
+export function chart(
+  canvas,
+  runs,
+  keys,
+  metric,
+  index,
+  last,
+  timing,
+  cell = 0,
+  comparing = keys.length > 1,
+) {
   const { duration: time, split, window: focusTime } = timing;
   const { ctx, w, h } = surface(canvas);
   const dark = document.documentElement.dataset.theme === 'dark';
@@ -168,7 +178,7 @@ export function chart(canvas, runs, keys, metric, index, last, timing, cell = 0)
   for (const id of keys) {
     const run = runs[id];
     if (!run?.frames.length) continue;
-    if (keys.length === 1 && run.first != null) {
+    if (!comparing && run.first != null) {
       ctx.fillStyle = '#ffb04726';
       ctx.fillRect(
         x(run.first),
@@ -178,10 +188,10 @@ export function chart(canvas, runs, keys, metric, index, last, timing, cell = 0)
       );
     }
     const color = dark
-      ? keys.length > 1
+      ? comparing
         ? { A: '#44d5ae', B: '#739dff', C: '#c696f6' }[id]
         : '#78a9ff'
-      : keys.length > 1
+      : comparing
         ? { A: '#148775', B: '#2363df', C: '#935aca' }[id]
         : '#2061ea';
     ctx.beginPath();

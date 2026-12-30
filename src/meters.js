@@ -1,3 +1,4 @@
+import { visibleRules } from './settings.js';
 // Signed acceleration is shown numerically. Heat uses the magnitude on a
 // logarithmic scale so both gravity and short shocks remain distinguishable.
 export function gLabel(value) {
@@ -61,7 +62,7 @@ export function meterPanel(element, onPick) {
     element.append(head);
     const grid = document.createElement('div');
     grid.className = 'meterGrid';
-    const ids = compare ? ['A', 'B', 'C'] : [p.rule];
+    const ids = visibleRules(p, compare);
     for (const id of ids) {
       const column = document.createElement('div');
       column.className = 'meterColumn';

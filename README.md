@@ -9,19 +9,19 @@ Does a moving portal launch a stationary object? Test three velocity rules in a 
 ## Try it
 
 1. The homepage opens **Moving press** and **Square** in **Compare**. Use **First crossing** to see the top row reach the orange entrance. Until contact, the square should stay on the support.
-2. The three exits run at the same simulated time with the same initial conditions. Select a case to inspect it. Click **Compare** to see all three again. **Sync time** holds the current time across case switches, even while another worker calculates. Different run lengths use the nearest available frame. Switch sync off to restart at zero.
+2. In **Compare**, use **Show** to select one, two or all three cases. The panels share a clock and scale. Select a panel to inspect it. Click **Compare** to return to your selection. **Sync time** holds the current time across case switches, even while another worker calculates. Different run lengths use the nearest available frame. Switch sync off to restart at zero.
 3. Set **Blue portal slide** to 30 m/s. Switch between A and C. Click a particle to read its horizontal and vertical velocity before and after crossing.
 4. Turn on **Stitched view** below playback. Both openings line up as one hoop, with blue above orange. The dashed diameter marks the crossing plane. Drag the timeline to follow the whole object as it bends, separates or compresses.
-5. Select **Copy link** to share a run. Pause first to share an exact frame. The address updates with the settings, comparison mode, graph, sensor, playback options and Stitched view. The theme stays local. If clipboard access is blocked, copy the selected URL in the dialog.
+5. Select **Copy link** to share a run. Pause first to share an exact frame. The address updates with the settings, visible cases, graph, sensor, playback options and Stitched view. The theme stays local. If clipboard access is blocked, copy the selected URL in the dialog.
 6. Use **Try a setup** to crush an empty soda can, lift a sand pile toward a lunar exit, or send an instrumented stick through a floor portal.
 
 | Rule | At the instant of crossing |
 | --- | --- |
-| **A · Platform** | Keep the speed measured from the original platform. The exit redirects the motion. |
+| **A · Platform** | Keep the speed measured from the original platform. |
 | **B · Object** | Carry the relative velocity field through the portal rotation. In the object's rotated frame, the velocity differences between its parts are preserved. |
 | **C · Blue exit** | Start at rest relative to the exit. If the blue opening moves, the particle moves with it. |
 
-These rules apply at transfer. Bonds, collisions, gravity and air can change velocity afterward. The press, chase and crush plate have a solid backing across the exit. The horizontal Moon exit sits flush with the ground. The floor launch has an open exit. In A, a particle falling straight in leaves perpendicular to the exit at its incoming speed. **Exit support** counts unique particles deflected by the backing. Each comparison panel shows the incoming and outgoing material. The three exit cameras share a scale and origin at each instant. Use the plot menu to inspect transfer, contact, speed or deformation.
+These rules apply at transfer. Bonds, collisions, gravity and air can change velocity afterward. The press, chase and crush plate have a solid backing across the exit. The horizontal Moon exit sits flush with the ground. The floor launch has an open exit. In A, a particle falling straight in leaves perpendicular to the exit at its incoming speed. **Exit support** counts unique particles deflected by the backing. Each comparison panel shows the incoming and outgoing material. The visible exit cameras share a scale and origin at each instant. Use the plot menu to inspect transfer, contact, speed or deformation.
 
 ## Portal chase
 
@@ -35,7 +35,7 @@ The longer chase uses its own grid, initially 20 × 20. Change it under **More s
 
 ## Export and share
 
-**Export GIF** shows an animated preview of the full simulation from the first frame, even when paused. Right-click or press and hold the image to copy or save it. **Save GIF** preserves the animation in browsers that copy a single frame. Each case label includes a short explanation. The site address appears at the bottom right on a footer that matches the theme. The GIF includes the current case or comparison, zoom, theme, tracking, Moon and sensor readouts, and Stitched view when open. The settings panel, transport controls and measurements graph stay out of the animation. The player returns to its previous position after export or cancellation.
+**Export GIF** shows an animated preview of the full simulation from the first frame, even when paused. Right-click or press and hold the image to copy or save it. **Save GIF** preserves the animation in browsers that copy a single frame. Each case label includes a short explanation. The site address appears at the bottom right on a footer that matches the theme. The GIF includes only the selected cases, along with zoom, theme, tracking, Moon and sensor readouts, and Stitched view when open. The settings panel, transport controls and measurements graph stay out of the animation. The player returns to its previous position after export or cancellation.
 
 The browser encodes locally, including offline. Playback rate, loop length, repeat and end hold carry over. GIF uses 10 ms ticks. Very fast runs sample fewer frames to keep each delay at least 20 ms, preserving the endpoints. A two-frame GIF takes at least 40 ms. The export uses a shared palette and only rewrites changed pixels.
 
@@ -47,7 +47,7 @@ The browser encodes locally, including offline. Playback rate, loop length, repe
 
 ![Stitched view of the same square under the three transfer rules](docs/stitched.png)
 
-**Object** centers the material’s bounding box. Each case follows its own object. **Portal** centers the hoop and shares one scale across all three cases. The camera zooms out when needed to keep the material visible. Switching anchors preserves the current frame and playback state.
+**Object** centers the material’s bounding box. Each case follows its own object. **Portal** centers the hoop and shares one scale across the visible cases. The camera zooms out when needed to keep the material visible. Switching anchors preserves the current frame and playback state.
 
 ## Empty can
 

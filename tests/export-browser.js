@@ -160,6 +160,14 @@ try {
   assert.ok(stacked.bands.flat().every((n) => n > 75));
   assert.ok(stacked.h > stacked.w * 0.8);
 
+  // A is the last inspected case, but only B and C should be computed and drawn.
+  await visit('#v=1&compare=1&views=BC&stitched=1&resolution=20&samples=40&frame=12');
+  const pair = await downloadGif();
+  assert.match(pair.name, /compare-BC-stitched\.gif$/);
+  assert.ok(pair.bands.flat().every((n) => n > 75));
+  assert.equal(pair.w, stacked.w);
+  assert.equal(pair.h, stacked.h);
+
   await visit('#v=1&rule=B&fit=0&duration=1200&repeat=0&hold=0&resolution=20&frame=0');
   await page.fill('#rate', '0.625x');
   await page.press('#rate', 'Enter');

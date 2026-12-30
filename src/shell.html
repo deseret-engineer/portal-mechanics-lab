@@ -105,10 +105,18 @@
             <label title="Keep the current time when switching cases or objects"
               ><input type="checkbox" id="syncTime" checked /> Sync time</label
             >
-            <button id="compare" data-icon="compare" aria-pressed="false">Compare</button>
+            <button id="compare" data-icon="compare" aria-pressed="false" aria-controls="compareViews">Compare</button>
           </div>
         </div>
-        <p id="ruleNote"></p>
+        <div class="viewBar">
+          <p id="ruleNote"></p>
+          <div id="compareViews" role="group" aria-label="Cases to compare" hidden>
+            <span>Show</span>
+            <label><input type="checkbox" value="A" aria-label="Show A · Platform" />A</label>
+            <label><input type="checkbox" value="B" aria-label="Show B · Object" />B</label>
+            <label><input type="checkbox" value="C" aria-label="Show C · Blue exit" />C</label>
+          </div>
+        </div>
         <div id="window">
           <div id="viewport">
             <canvas
@@ -344,12 +352,13 @@
         <p>
           Both openings share one hoop. Read from orange to blue, with the exit direction up. The
           dashed line marks the crossing plane. Anchor to <b>Object</b> to follow the material or
-          <b>Portal</b> to keep the hoop centered. Portal uses one scale across all three cases.
+          <b>Portal</b> to keep the hoop centered. Portal uses one scale across the visible cases.
         </p>
         <h3>Inspect a run</h3>
         <p>
           Click a particle for its crossing velocities. Click the graph to seek. Space toggles
-          playback. Arrow keys step one frame. Compare shares a clock and scale. Sync time keeps the
+          playback. Arrow keys step one frame. In <b>Compare</b>, use <b>Show</b> to choose cases.
+          The visible panels share a clock and scale. Sync time keeps the
           timestamp when switching cases. A different duration uses the nearest available frame.
           Turn sync off to restart on each switch.
         </p>

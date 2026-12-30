@@ -489,6 +489,49 @@ try {
   console.log(
     'Portal chase speeds, first crossing, share link, no catch and grid restoration passed',
   );
+  const view = (id) => page.locator('#compareViews input[value="' + id + '"]');
+  await seek(51);
+  await click('stitched');
+  await view('B').uncheck();
+  await settle();
+  assert.equal(await page.inputValue('#timeline'), '51');
+  assert.equal(await page.locator('#metrics .stat').count(), 2);
+  assert.doesNotMatch(await page.innerText('#graphNote'), /Blue B/);
+  assert.match(await page.getAttribute('#stitchedScene', 'aria-label'), /A, C/);
+  await page.waitForFunction(() => location.hash.includes('views=AC'));
+  await page.reload();
+  await settle();
+  assert.equal(await view('B').isChecked(), false);
+  assert.equal(await page.inputValue('#timeline'), '51');
+  // The second row is C even though B is second in the full set.
+  await page.locator('#scene').click({ position: { x: 40, y: 340 } });
+  assert.equal(await page.getAttribute('[data-id=C]', 'aria-pressed'), 'true');
+  await click('compare');
+  await view('A').uncheck();
+  await settle();
+  assert.equal(await view('C').isDisabled(), true);
+  assert.equal(await page.locator('#metrics .stat').count(), 1);
+  await view('B').check();
+  await option('sensor');
+  await settle();
+  assert.deepEqual(await page.locator('.meterColumn strong').allTextContents(), ['B', 'C']);
+  const saveViews = page.waitForEvent('download');
+  await click('save');
+  const savedViews = await (await saveViews).path();
+  await click('reset');
+  assert.equal(await page.locator('#compareViews :checked').count(), 3);
+  await page.locator('#upload').setInputFiles(savedViews);
+  await settle();
+  assert.deepEqual(await page.locator('.meterColumn strong').allTextContents(), ['B', 'C']);
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await settle();
+  await page.locator('#scene').click({ position: { x: 35, y: 50 } });
+  assert.equal(await page.getAttribute('[data-id=B]', 'aria-pressed'), 'true');
+  await click('compare');
+  await view('A').check();
+  await settle();
+  assert.equal(await page.locator('#metrics .stat').count(), 3);
+  console.log('Case selection, panel clicks, graph, sensors, links and saved views passed');
   assert.deepEqual(errors, []);
   console.log('Playback, compare, tracker, presets, controls, saved run and layouts passed.');
 } finally {

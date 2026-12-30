@@ -1,9 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaults } from '../src/settings.js';
+import { defaults, visibleRules } from '../src/settings.js';
 import { experimentHash, publicExperimentURL, readExperiment } from '../src/share.js';
 
 const read = readExperiment;
+
+test('Shared comparisons keep the visible panels separate from the inspected rule', () => {
+  for (const views of ['A', 'B', 'C', 'AB', 'AC', 'BC', 'ABC']) {
+    const state = read('#v=1&compare=1&rule=B&views=' + views);
+    assert.deepEqual(visibleRules(state.settings, true), [...views]);
+    assert.deepEqual(visibleRules(state.settings, false), ['B']);
+    assert.deepEqual(read(experimentHash(state)), state);
+  }
+  for (const views of ['', 'BA', 'D', 'AA', 'ABCA'])
+    assert.throws(() => read('#v=1&compare=1&views=' + views));
+});
 
 test('The homepage compares all three cases and legacy single-case links stay single', () => {
   const base = read('');

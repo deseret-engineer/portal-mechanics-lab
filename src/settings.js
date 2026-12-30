@@ -37,6 +37,13 @@ export const rules = {
     color: '#8549bf',
   },
 };
+// Comparison membership is separate from the last case opened for inspection.
+const viewSets = Object.fromEntries(
+  ['A', 'B', 'C', 'AB', 'AC', 'BC', 'ABC'].map((ids) => [ids, [...ids]]),
+);
+export function visibleRules(p, comparing) {
+  return viewSets[comparing ? p.views : p.rule];
+}
 // Label, unit, default, minimum, maximum, increment
 export const controls = {
   speed: ['Press speed', 'm/s', 125, 1, 2000, 1],
@@ -98,6 +105,7 @@ export const defaults = {
   sandShape: 'pile',
   scene: 'press',
   rule: 'A',
+  views: 'ABC',
   orbitalMotion: true,
   trails: true,
   fit: true,
@@ -127,6 +135,7 @@ export function validate(input) {
       object: bodies,
       scene: setups,
       rule: rules,
+      views: viewSets,
       sandShape: sandShapes,
       anchor: { object: true, portal: true },
     }[k];

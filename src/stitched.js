@@ -1,6 +1,7 @@
 import { geometry } from './geometry.js';
 import { surface, material, palette, drawRule } from './drawing.js';
 import { brush } from './art.js';
+import { visibleRules } from './settings.js';
 
 // In the solver, x is tangent to the opening and positive z points out of
 // blue. These are the coordinates before either camera rotates the body.
@@ -122,8 +123,8 @@ export function renderStitched(canvas, p, runs, index, comparison, selection, si
   const b = brush(c),
     colors = palette(p),
     dark = document.documentElement.dataset.theme === 'dark';
-  const ids = comparison ? ['A', 'B', 'C'] : [p.rule],
-    stacked = comparison && h > w;
+  const ids = visibleRules(p, comparison),
+    stacked = comparison && w < 570;
   const W = stacked ? w : w / ids.length,
     H = stacked ? h / ids.length : h;
   const ink = dark ? '#d0dfed' : '#30475d';

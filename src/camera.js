@@ -39,14 +39,19 @@ export function envelope(p, f) {
   return result;
 }
 
-// All three rules use one orthographic exit camera, even if the material
+export function comparisonRows(width, count) {
+  return count === 1 || width < 630;
+}
+
+// Visible rules share one orthographic exit camera, even if the material
 // goes behind the exit or the operation is viewed before the first crossing.
 export function layout(p, w, h, comparison = false, frames = []) {
   const a = geometry(p),
     L = p.size;
-  const rows = comparison && w < 630;
-  const panelW = comparison && !rows ? w / 3 : w,
-    panelH = rows ? h / 3 : h;
+  const count = comparison ? frames.length || p.views.length : 1;
+  const rows = comparison && comparisonRows(w, count);
+  const panelW = comparison && !rows ? w / count : w,
+    panelH = rows ? h / count : h;
   const stacked = comparison && !rows;
   const divider = stacked ? panelW : panelW * (rows ? 0.39 : 0.433);
   const head = comparison ? (rows ? 31 : 39) : 0;

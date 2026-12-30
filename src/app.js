@@ -16,6 +16,7 @@ import {
   bodies,
   setups,
   rules,
+  visibleRules,
   defaults,
   validate,
   controls,
@@ -24,6 +25,7 @@ import {
 } from './settings.js';
 import { geometry, plan, MPH } from './geometry.js';
 import { renderScene } from './drawing.js';
+import { comparisonRows } from './camera.js';
 import { traces, numberValue, measure, explain, chart, cellDetail } from './insight.js';
 
 const $ = (id) => document.getElementById(id);
@@ -133,7 +135,10 @@ themeButton.onclick = () => {
 theme();
 const workerURL = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: 'text/javascript' }));
 const allRules = Object.keys(rules);
-const activeIds = () => (comparing ? allRules : [settings.rule]);
+const graphLabels = { A: 'Green A', B: 'Blue B', C: 'Purple C' };
+const activeIds = () => visibleRules(settings, comparing);
+const viewInputs = Array.from($('compareViews').querySelectorAll('input'));
+for (const input of viewInputs) input.style.setProperty('--case', rules[input.value].color);
 const end = () => timing.frames - 1;
 const countThrough = () => Math.min(...activeIds().map((id) => (runs[id]?.frames.length || 0) - 1));
 const pressed = (button, value) => button.setAttribute('aria-pressed', String(value));
@@ -215,6 +220,7 @@ function rangeFill(el) {
 // the key by default. Theme, camera and playback changes can reuse the data.
 const viewOnly = new Set([
   'rule',
+  'views',
   'zoom',
   'loop',
   'hold',
@@ -310,15 +316,16 @@ function ensureRuns() {
   // Retain a small number of computed timelines, evict other large runs.
   const count = settings.object === 'sand' ? sandLayout(settings).count : settings.resolution ** 2;
   const estimate = timing.frames * count * 16;
-  if (!comparing && estimate > 48e6) {
-    for (const id of allRules)
-      if (id !== settings.rule) {
-        runs[id]?.worker?.terminate();
-        delete runs[id];
-      }
+  const ids = activeIds();
+  for (const id of allRules) {
+    if (ids.includes(id) || !runs[id]) continue;
+    if (runs[id].worker || runs[id].error || estimate > 48e6) {
+      runs[id].worker?.terminate();
+      delete runs[id];
+    }
   }
-  activeIds().forEach(calculate);
-  if (estimate * activeIds().length > memoryBudget * 2) trimRuns(0);
+  ids.forEach(calculate);
+  if (estimate * ids.length > memoryBudget * 2) trimRuns(0);
 }
 function setPlaying(value) {
   playing = value;
@@ -493,6 +500,15 @@ function sync() {
       settings[b.dataset.key] === b.dataset.id && !(b.dataset.key === 'rule' && comparing),
     );
   pressed($('compare'), comparing);
+  $('compareViews').hidden = !comparing;
+  for (const input of viewInputs) {
+    input.checked = settings.views.includes(input.value);
+    input.disabled = input.checked && settings.views.length === 1;
+    input.parentElement.title = input.disabled
+      ? 'Keep at least one case visible'
+      : rules[input.value].name;
+  }
+  $('viewport').dataset.panels = activeIds().length;
   $('syncTime').checked = settings.syncTime;
   syncStitch();
   pressed($('repeat'), settings.repeat);
@@ -524,7 +540,7 @@ function sync() {
           numberValue(settings.chaseSpeed - settings.gateSpeed) +
           ' mph closing speed. Gravity acts after crossing.'
         : 'No crossing. The object must be faster than the entrance.'
-      : 'Same time and scale. Select a case for details.';
+      : 'Select a panel for details.';
   } else {
     const rule = rules[settings.rule];
     const label = document.createElement('strong');
@@ -595,6 +611,11 @@ function syncStitch() {
   $('anchorPortal').checked = settings.anchor === 'portal';
   $('stitchedScene').hidden = !settings.stitched;
   $('stitchedScene').classList.toggle('parallel', comparing);
+  $('stitchedScene').style.setProperty('--panels', activeIds().length);
+  $('stitchedScene').setAttribute(
+    'aria-label',
+    'Stitched view of ' + activeIds().join(', ') + '. The hoop marks the opening.',
+  );
 }
 $('stitchAnchors').onchange = (event) => {
   settings.anchor = event.target.value;
@@ -609,11 +630,10 @@ $('stitched').onchange = () => {
 };
 let lastPaint = [];
 function render() {
-  const run = runs[settings.rule],
+  const ids = activeIds();
+  const run = runs[ids[0]],
     i = cursor <= countThrough() ? cursor : -1;
-  const err = activeIds()
-    .map((k) => runs[k]?.error)
-    .find(Boolean);
+  const err = ids.map((k) => runs[k]?.error).find(Boolean);
   const progress = $('progress');
   progress.classList.toggle('error', !!err);
   progress.hidden = !err && countThrough() >= end();
@@ -651,6 +671,7 @@ function render() {
     run.frames[i],
     settings,
     comparing,
+    settings.views,
     cell,
     selected,
     darkMode,
@@ -689,14 +710,14 @@ function render() {
     sensor = settings.object === 'sensor',
     total = f.data.length / 4;
   const metric = $('metric').value;
-  graphFrame = chart($('graph'), runs, activeIds(), metric, i, end(), timing, cell);
+  graphFrame = chart($('graph'), runs, ids, metric, i, end(), timing, cell, comparing);
   const moon = settings.scene === 'moon',
     chase = settings.scene === 'chase';
   if (moon && !comparing) {
     $('earthView').textContent = f.fraction ? numberValue(f.speed) + ' m/s' : '—';
     $('moonView').textContent = f.fraction ? numberValue(f.localSpeed) + ' m/s' : '—';
   }
-  // Reuse the three metric cells. Most frames only change the digits.
+  // Reuse the visible metric cells. Most frames only change the digits.
   const metrics = $('metrics');
   let index = 0;
   function stat(name, num, unit) {
@@ -723,14 +744,14 @@ function render() {
       ? 'Select a sensor to compare axial loads.'
       : 'Each rule applies at crossing. Forces can change motion afterward.';
     if (chase) {
-      const results = allRules.map((id) => {
+      const results = ids.map((id) => {
         const v = runs[id].frames[i].crossingSpeed;
         return id + ' ' + (v == null ? '—' : numberValue(v / MPH) + ' mph');
       });
       why = 'First particle out  ·  ' + results.join('  ·  ');
     }
     if ($('why').textContent !== why) $('why').textContent = why;
-    for (const id of allRules)
+    for (const id of ids)
       stat(
         id + ' · ' + rules[id].name,
         measure(runs[id].frames[i], metric, cell),
@@ -752,6 +773,7 @@ function render() {
       else stat('Peak strain', f.peak * 100, '%');
     }
   }
+  while (metrics.children.length > index) metrics.lastElementChild.remove();
   $('first').disabled = run.first == null && run.frames.length === timing.frames;
   $('last').disabled = run.last == null && run.frames.length === timing.frames;
   $('probe').hidden = selected === null || comparing;
@@ -781,9 +803,11 @@ function render() {
   if (sensor && !comparing) cellDetail($('cellDetail'), settings, f, cell);
   const note =
     (moon && metric === 'speed' ? 'Speed in the Earth frame.' : traces[metric][2]) +
-    (comparing ? ' Green A · Blue B · Purple C.' : ' Amber marks transfer.') +
+    (comparing
+      ? ' ' + ids.map((id) => graphLabels[id]).join(' · ') + '.'
+      : ' Amber marks transfer.') +
     (timing.split ? ' Time scale changes at the dashed line.' : '') +
-    (activeIds().some((id) => runs[id].frames[i].coast) ? ' Free flight.' : '');
+    (ids.some((id) => runs[id].frames[i].coast) ? ' Free flight.' : '');
   if ($('graphNote').textContent !== note) $('graphNote').textContent = note;
 }
 
@@ -883,7 +907,21 @@ rateField.onblur = () => {
   }
   updateRates();
 };
+$('compareViews').onchange = () => {
+  const views = viewInputs
+    .filter((input) => input.checked)
+    .map((input) => input.value)
+    .join('');
+  if (!views) return sync();
+  settings.views = views;
+  // Adding or hiding a panel is a layout change. Keep the shared clock.
+  ensureRuns();
+  sync();
+  updateLink();
+  previous = 0;
+};
 $('compare').onclick = () => {
+  if (comparing && !settings.views.includes(settings.rule)) settings.rule = settings.views[0];
   comparing = !comparing;
   if (!settings.syncTime) selected = null;
   seek(settings.syncTime ? cursor : 0);
@@ -914,8 +952,11 @@ $('track').onclick = () => {
 $('scene').onclick = (e) => {
   if (comparing) {
     const el = $('scene'),
-      part = el.clientWidth < 630 ? e.offsetY / el.clientHeight : e.offsetX / el.clientWidth;
-    choose('rule', allRules[Math.min(2, Math.floor(part * 3))]);
+      ids = activeIds(),
+      part = comparisonRows(el.clientWidth, ids.length)
+        ? e.offsetY / el.clientHeight
+        : e.offsetX / el.clientWidth;
+    choose('rule', ids[Math.min(ids.length - 1, Math.floor(part * ids.length))]);
     return;
   }
   let nearest = 20;
@@ -1344,6 +1385,7 @@ $('upload').onchange = async (e) => {
     )
       throw Error('Choose a simulator settings file.');
     settings = validate({
+      views: defaults.views,
       chaseSpeed: defaults.chaseSpeed,
       gateSpeed: defaults.gateSpeed,
       syncTime: true,

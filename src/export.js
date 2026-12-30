@@ -6,7 +6,7 @@ import { renderStitched } from './stitched.js';
 import { heatColor, gLabel } from './meters.js';
 import { cellDetail, numberValue } from './insight.js';
 import { geometry } from './geometry.js';
-import { bodies, setups } from './settings.js';
+import { bodies, setups, visibleRules } from './settings.js';
 
 // GIF delays are centiseconds. Many decoders substitute 100 ms for a
 // 0 or 1 tick delay. Thin fast runs uniformly and keep both endpoints.
@@ -41,7 +41,7 @@ function gifComposer(canvas, p, runs, compare, selection, peak) {
   const moon = p.scene === 'moon' && !compare;
   const dark = document.documentElement.dataset.theme === 'dark';
   const side = sensors && window.matchMedia('(min-width:761px)').matches;
-  const cases = compare ? ['A', 'B', 'C'] : [p.rule];
+  const cases = visibleRules(p, compare);
   const gutter = side ? (compare ? 164 : 146) : 0;
   const w = main.size.w + gutter;
   const head = 36,
@@ -73,7 +73,8 @@ function gifComposer(canvas, p, runs, compare, selection, peak) {
     c.fillText(text, x, y, maxWidth);
   }
   const b = brush(c);
-  const title = setups[p.scene] + '  ·  ' + bodies[p.object] + (compare ? '  ·  A / B / C' : '');
+  const title =
+    setups[p.scene] + '  ·  ' + bodies[p.object] + (compare ? '  ·  ' + cases.join(' / ') : '');
   const relative = geometry(p).relativeSpeed;
   function metersAt(index) {
     const x = side ? main.size.w : 0,
@@ -109,7 +110,7 @@ function gifComposer(canvas, p, runs, compare, selection, peak) {
       label('Red at ' + gLabel(9.80665 * p.fullScale), x + 10, y + main.size.h - 17, 11, muted);
   }
   return (index) => {
-    const f = runs[p.rule].frames[index];
+    const f = runs[cases[0]].frames[index];
     c.fillStyle = dark ? '#1b222b' : '#ffffff';
     c.fillRect(0, 0, w, h);
     label(title, 12, head / 2, 13, ink, 'left', w - 120);
@@ -221,7 +222,7 @@ export function exportGif({ p, timing, runs, compare, selection, peak, rate, rea
         'portal',
         p.scene,
         p.object,
-        compare ? 'compare' : p.rule,
+        compare ? (p.views === 'ABC' ? 'compare' : 'compare-' + p.views) : p.rule,
         ...(p.stitched ? ['stitched'] : []),
       ].join('-') + '.gif';
     save.href = URL.createObjectURL(blob);

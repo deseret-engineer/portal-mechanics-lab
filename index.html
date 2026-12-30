@@ -460,7 +460,8 @@ h2 {
 }
 #metrics {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   margin: 15px 0 17px;
   gap: 8px;
 }
@@ -1165,6 +1166,57 @@ select,
   color: var(--ink);
   margin-right: 6px;
 }
+.viewBar,
+#compareViews,
+#compareViews label {
+  display: flex;
+  align-items: center;
+}
+.viewBar {
+  justify-content: space-between;
+}
+#compareViews {
+  flex: none;
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 550;
+  margin: 0 13px 4px 0;
+}
+#compareViews span {
+  margin-right: 6px;
+}
+#compareViews label {
+  padding: 8px;
+  gap: 5px;
+  color: var(--ink);
+  cursor: pointer;
+  border-radius: 5px;
+}
+#compareViews label:hover {
+  background: var(--field);
+}
+#compareViews input {
+  margin: 0;
+  width: 15px;
+  height: 15px;
+  cursor: inherit;
+  accent-color: var(--case);
+}
+#compareViews label:has(:disabled) {
+  cursor: default;
+}
+@media (max-width: 540px) {
+  .viewBar {
+    flex-wrap: wrap;
+  }
+  #compareViews {
+    margin: 0 4px 4px auto;
+  }
+  .viewBar:has(#compareViews:not([hidden])) #ruleNote {
+    padding-block: 4px 0;
+    font-size: 11px;
+  }
+}
 .choices button,
 .value,
 .copy {
@@ -1734,7 +1786,12 @@ input[type='range'] {
 }
 @container (width < 570px) {
   #stitchedScene.parallel {
-    height: 645px;
+    height: calc(215px * var(--panels));
+  }
+}
+@media (max-width: 660px) {
+  #viewport.comparing[data-panels='1'] #scene {
+    height: clamp(250px, 72vw, 400px);
   }
 }
 
@@ -1982,10 +2039,18 @@ input[type='range'] {
             <label title="Keep the current time when switching cases or objects"
               ><input type="checkbox" id="syncTime" checked /> Sync time</label
             >
-            <button id="compare" data-icon="compare" aria-pressed="false">Compare</button>
+            <button id="compare" data-icon="compare" aria-pressed="false" aria-controls="compareViews">Compare</button>
           </div>
         </div>
-        <p id="ruleNote"></p>
+        <div class="viewBar">
+          <p id="ruleNote"></p>
+          <div id="compareViews" role="group" aria-label="Cases to compare" hidden>
+            <span>Show</span>
+            <label><input type="checkbox" value="A" aria-label="Show A · Platform" />A</label>
+            <label><input type="checkbox" value="B" aria-label="Show B · Object" />B</label>
+            <label><input type="checkbox" value="C" aria-label="Show C · Blue exit" />C</label>
+          </div>
+        </div>
         <div id="window">
           <div id="viewport">
             <canvas
@@ -2221,12 +2286,13 @@ input[type='range'] {
         <p>
           Both openings share one hoop. Read from orange to blue, with the exit direction up. The
           dashed line marks the crossing plane. Anchor to <b>Object</b> to follow the material or
-          <b>Portal</b> to keep the hoop centered. Portal uses one scale across all three cases.
+          <b>Portal</b> to keep the hoop centered. Portal uses one scale across the visible cases.
         </p>
         <h3>Inspect a run</h3>
         <p>
           Click a particle for its crossing velocities. Click the graph to seek. Space toggles
-          playback. Arrow keys step one frame. Compare shares a clock and scale. Sync time keeps the
+          playback. Arrow keys step one frame. In <b>Compare</b>, use <b>Show</b> to choose cases.
+          The visible panels share a clock and scale. Sync time keeps the
           timestamp when switching cases. A different duration uses the nearest available frame.
           Turn sync off to restart on each switch.
         </p>
@@ -2328,6 +2394,13 @@ const rules = {
     color: '#8549bf',
   },
 };
+// Comparison membership is separate from the last case opened for inspection.
+const viewSets = Object.fromEntries(
+  ['A', 'B', 'C', 'AB', 'AC', 'BC', 'ABC'].map((ids) => [ids, [...ids]]),
+);
+function visibleRules(p, comparing) {
+  return viewSets[comparing ? p.views : p.rule];
+}
 // Label, unit, default, minimum, maximum, increment
 const controls = {
   speed: ['Press speed', 'm/s', 125, 1, 2000, 1],
@@ -2389,6 +2462,7 @@ const defaults = {
   sandShape: 'pile',
   scene: 'press',
   rule: 'A',
+  views: 'ABC',
   orbitalMotion: true,
   trails: true,
   fit: true,
@@ -2418,6 +2492,7 @@ function validate(input) {
       object: bodies,
       scene: setups,
       rule: rules,
+      views: viewSets,
       sandShape: sandShapes,
       anchor: { object: true, portal: true },
     }[k];
@@ -3006,14 +3081,19 @@ function envelope(p, f) {
   return result;
 }
 
-// All three rules use one orthographic exit camera, even if the material
+function comparisonRows(width, count) {
+  return count === 1 || width < 630;
+}
+
+// Visible rules share one orthographic exit camera, even if the material
 // goes behind the exit or the operation is viewed before the first crossing.
 function layout(p, w, h, comparison = false, frames = []) {
   const a = geometry(p),
     L = p.size;
-  const rows = comparison && w < 630;
-  const panelW = comparison && !rows ? w / 3 : w,
-    panelH = rows ? h / 3 : h;
+  const count = comparison ? frames.length || p.views.length : 1;
+  const rows = comparison && comparisonRows(w, count);
+  const panelW = comparison && !rows ? w / count : w,
+    panelH = rows ? h / count : h;
   const stacked = comparison && !rows;
   const divider = stacked ? panelW : panelW * (rows ? 0.39 : 0.433);
   const head = comparison ? (rows ? 31 : 39) : 0;
@@ -4442,7 +4522,7 @@ function renderScene(canvas, p, runs, index, compare, selection, size) {
   const { ctx: c, w, h } = surface(canvas, size);
   const b = brush(c),
     { text, box, line, dot, scaleMark } = b;
-  const ids = compare ? ['A', 'B', 'C'] : [p.rule];
+  const ids = visibleRules(p, compare);
   const frames = ids.map((k) => runs[k].frames[index]);
   const view = layout(p, w, h, compare, frames);
   const { panelW: W, panelH: H, sourceBox: S, exitBox: E, rows, stacked, compact } = view;
@@ -4581,6 +4661,7 @@ function renderScene(canvas, p, runs, index, compare, selection, size) {
 
 
 
+
 // In the solver, x is tangent to the opening and positive z points out of
 // blue. These are the coordinates before either camera rotates the body.
 function joinedBounds(p, frame) {
@@ -4701,8 +4782,8 @@ function renderStitched(canvas, p, runs, index, comparison, selection, size) {
   const b = brush(c),
     colors = palette(p),
     dark = document.documentElement.dataset.theme === 'dark';
-  const ids = comparison ? ['A', 'B', 'C'] : [p.rule],
-    stacked = comparison && h > w;
+  const ids = visibleRules(p, comparison),
+    stacked = comparison && w < 570;
   const W = stacked ? w : w / ids.length,
     H = stacked ? h / ids.length : h;
   const ink = dark ? '#d0dfed' : '#30475d';
@@ -4861,14 +4942,24 @@ function explain(p, f, last, cell = 0) {
       : 'The entrance descends at ' + p.speed + ' m/s.';
   if (p.rule === 'A')
     return p.scene === 'floor'
-      ? 'The exit redirects the fall without changing the speed at crossing.'
+      ? 'The falling object keeps its speed at crossing.'
       : 'The press adds no velocity at crossing. Contact can still accelerate the object.';
   if (p.rule === 'C')
     return 'Each particle matches blue at transfer. Forces can move it afterward.';
   return 'The exit redirects the approach speed with the object.';
 }
 
-function chart(canvas, runs, keys, metric, index, last, timing, cell = 0) {
+function chart(
+  canvas,
+  runs,
+  keys,
+  metric,
+  index,
+  last,
+  timing,
+  cell = 0,
+  comparing = keys.length > 1,
+) {
   const { duration: time, split, window: focusTime } = timing;
   const { ctx, w, h } = surface(canvas);
   const dark = document.documentElement.dataset.theme === 'dark';
@@ -4918,7 +5009,7 @@ function chart(canvas, runs, keys, metric, index, last, timing, cell = 0) {
   for (const id of keys) {
     const run = runs[id];
     if (!run?.frames.length) continue;
-    if (keys.length === 1 && run.first != null) {
+    if (!comparing && run.first != null) {
       ctx.fillStyle = '#ffb04726';
       ctx.fillRect(
         x(run.first),
@@ -4928,10 +5019,10 @@ function chart(canvas, runs, keys, metric, index, last, timing, cell = 0) {
       );
     }
     const color = dark
-      ? keys.length > 1
+      ? comparing
         ? { A: '#44d5ae', B: '#739dff', C: '#c696f6' }[id]
         : '#78a9ff'
-      : keys.length > 1
+      : comparing
         ? { A: '#148775', B: '#2363df', C: '#935aca' }[id]
         : '#2061ea';
     ctx.beginPath();
@@ -4999,6 +5090,7 @@ function cellDetail(canvas, p, f, index, size) {
   b.text(shift, w / 2, h - 13, 12, ink, 600, 'center');
 }
 
+
 // Signed acceleration is shown numerically. Heat uses the magnitude on a
 // logarithmic scale so both gravity and short shocks remain distinguishable.
 function gLabel(value) {
@@ -5062,7 +5154,7 @@ function meterPanel(element, onPick) {
     element.append(head);
     const grid = document.createElement('div');
     grid.className = 'meterGrid';
-    const ids = compare ? ['A', 'B', 'C'] : [p.rule];
+    const ids = visibleRules(p, compare);
     for (const id of ids) {
       const column = document.createElement('div');
       column.className = 'meterColumn';
@@ -5320,7 +5412,7 @@ function gifComposer(canvas, p, runs, compare, selection, peak) {
   const moon = p.scene === 'moon' && !compare;
   const dark = document.documentElement.dataset.theme === 'dark';
   const side = sensors && window.matchMedia('(min-width:761px)').matches;
-  const cases = compare ? ['A', 'B', 'C'] : [p.rule];
+  const cases = visibleRules(p, compare);
   const gutter = side ? (compare ? 164 : 146) : 0;
   const w = main.size.w + gutter;
   const head = 36,
@@ -5352,7 +5444,8 @@ function gifComposer(canvas, p, runs, compare, selection, peak) {
     c.fillText(text, x, y, maxWidth);
   }
   const b = brush(c);
-  const title = setups[p.scene] + '  ·  ' + bodies[p.object] + (compare ? '  ·  A / B / C' : '');
+  const title =
+    setups[p.scene] + '  ·  ' + bodies[p.object] + (compare ? '  ·  ' + cases.join(' / ') : '');
   const relative = geometry(p).relativeSpeed;
   function metersAt(index) {
     const x = side ? main.size.w : 0,
@@ -5388,7 +5481,7 @@ function gifComposer(canvas, p, runs, compare, selection, peak) {
       label('Red at ' + gLabel(9.80665 * p.fullScale), x + 10, y + main.size.h - 17, 11, muted);
   }
   return (index) => {
-    const f = runs[p.rule].frames[index];
+    const f = runs[cases[0]].frames[index];
     c.fillStyle = dark ? '#1b222b' : '#ffffff';
     c.fillRect(0, 0, w, h);
     label(title, 12, head / 2, 13, ink, 'left', w - 120);
@@ -5500,7 +5593,7 @@ function exportGif({ p, timing, runs, compare, selection, peak, rate, ready, don
         'portal',
         p.scene,
         p.object,
-        compare ? 'compare' : p.rule,
+        compare ? (p.views === 'ABC' ? 'compare' : 'compare-' + p.views) : p.rule,
         ...(p.stitched ? ['stitched'] : []),
       ].join('-') + '.gif';
     save.href = URL.createObjectURL(blob);
@@ -5577,6 +5670,7 @@ function exportGif({ p, timing, runs, compare, selection, peak, rate, ready, don
   timer = setTimeout(send, 0);
   return cancel;
 }
+
 
 
 
@@ -5696,7 +5790,10 @@ themeButton.onclick = () => {
 theme();
 const workerURL = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: 'text/javascript' }));
 const allRules = Object.keys(rules);
-const activeIds = () => (comparing ? allRules : [settings.rule]);
+const graphLabels = { A: 'Green A', B: 'Blue B', C: 'Purple C' };
+const activeIds = () => visibleRules(settings, comparing);
+const viewInputs = Array.from($('compareViews').querySelectorAll('input'));
+for (const input of viewInputs) input.style.setProperty('--case', rules[input.value].color);
 const end = () => timing.frames - 1;
 const countThrough = () => Math.min(...activeIds().map((id) => (runs[id]?.frames.length || 0) - 1));
 const pressed = (button, value) => button.setAttribute('aria-pressed', String(value));
@@ -5778,6 +5875,7 @@ function rangeFill(el) {
 // the key by default. Theme, camera and playback changes can reuse the data.
 const viewOnly = new Set([
   'rule',
+  'views',
   'zoom',
   'loop',
   'hold',
@@ -5873,15 +5971,16 @@ function ensureRuns() {
   // Retain a small number of computed timelines, evict other large runs.
   const count = settings.object === 'sand' ? sandLayout(settings).count : settings.resolution ** 2;
   const estimate = timing.frames * count * 16;
-  if (!comparing && estimate > 48e6) {
-    for (const id of allRules)
-      if (id !== settings.rule) {
-        runs[id]?.worker?.terminate();
-        delete runs[id];
-      }
+  const ids = activeIds();
+  for (const id of allRules) {
+    if (ids.includes(id) || !runs[id]) continue;
+    if (runs[id].worker || runs[id].error || estimate > 48e6) {
+      runs[id].worker?.terminate();
+      delete runs[id];
+    }
   }
-  activeIds().forEach(calculate);
-  if (estimate * activeIds().length > memoryBudget * 2) trimRuns(0);
+  ids.forEach(calculate);
+  if (estimate * ids.length > memoryBudget * 2) trimRuns(0);
 }
 function setPlaying(value) {
   playing = value;
@@ -6056,6 +6155,15 @@ function sync() {
       settings[b.dataset.key] === b.dataset.id && !(b.dataset.key === 'rule' && comparing),
     );
   pressed($('compare'), comparing);
+  $('compareViews').hidden = !comparing;
+  for (const input of viewInputs) {
+    input.checked = settings.views.includes(input.value);
+    input.disabled = input.checked && settings.views.length === 1;
+    input.parentElement.title = input.disabled
+      ? 'Keep at least one case visible'
+      : rules[input.value].name;
+  }
+  $('viewport').dataset.panels = activeIds().length;
   $('syncTime').checked = settings.syncTime;
   syncStitch();
   pressed($('repeat'), settings.repeat);
@@ -6087,7 +6195,7 @@ function sync() {
           numberValue(settings.chaseSpeed - settings.gateSpeed) +
           ' mph closing speed. Gravity acts after crossing.'
         : 'No crossing. The object must be faster than the entrance.'
-      : 'Same time and scale. Select a case for details.';
+      : 'Select a panel for details.';
   } else {
     const rule = rules[settings.rule];
     const label = document.createElement('strong');
@@ -6158,6 +6266,11 @@ function syncStitch() {
   $('anchorPortal').checked = settings.anchor === 'portal';
   $('stitchedScene').hidden = !settings.stitched;
   $('stitchedScene').classList.toggle('parallel', comparing);
+  $('stitchedScene').style.setProperty('--panels', activeIds().length);
+  $('stitchedScene').setAttribute(
+    'aria-label',
+    'Stitched view of ' + activeIds().join(', ') + '. The hoop marks the opening.',
+  );
 }
 $('stitchAnchors').onchange = (event) => {
   settings.anchor = event.target.value;
@@ -6172,11 +6285,10 @@ $('stitched').onchange = () => {
 };
 let lastPaint = [];
 function render() {
-  const run = runs[settings.rule],
+  const ids = activeIds();
+  const run = runs[ids[0]],
     i = cursor <= countThrough() ? cursor : -1;
-  const err = activeIds()
-    .map((k) => runs[k]?.error)
-    .find(Boolean);
+  const err = ids.map((k) => runs[k]?.error).find(Boolean);
   const progress = $('progress');
   progress.classList.toggle('error', !!err);
   progress.hidden = !err && countThrough() >= end();
@@ -6214,6 +6326,7 @@ function render() {
     run.frames[i],
     settings,
     comparing,
+    settings.views,
     cell,
     selected,
     darkMode,
@@ -6252,14 +6365,14 @@ function render() {
     sensor = settings.object === 'sensor',
     total = f.data.length / 4;
   const metric = $('metric').value;
-  graphFrame = chart($('graph'), runs, activeIds(), metric, i, end(), timing, cell);
+  graphFrame = chart($('graph'), runs, ids, metric, i, end(), timing, cell, comparing);
   const moon = settings.scene === 'moon',
     chase = settings.scene === 'chase';
   if (moon && !comparing) {
     $('earthView').textContent = f.fraction ? numberValue(f.speed) + ' m/s' : '—';
     $('moonView').textContent = f.fraction ? numberValue(f.localSpeed) + ' m/s' : '—';
   }
-  // Reuse the three metric cells. Most frames only change the digits.
+  // Reuse the visible metric cells. Most frames only change the digits.
   const metrics = $('metrics');
   let index = 0;
   function stat(name, num, unit) {
@@ -6286,14 +6399,14 @@ function render() {
       ? 'Select a sensor to compare axial loads.'
       : 'Each rule applies at crossing. Forces can change motion afterward.';
     if (chase) {
-      const results = allRules.map((id) => {
+      const results = ids.map((id) => {
         const v = runs[id].frames[i].crossingSpeed;
         return id + ' ' + (v == null ? '—' : numberValue(v / MPH) + ' mph');
       });
       why = 'First particle out  ·  ' + results.join('  ·  ');
     }
     if ($('why').textContent !== why) $('why').textContent = why;
-    for (const id of allRules)
+    for (const id of ids)
       stat(
         id + ' · ' + rules[id].name,
         measure(runs[id].frames[i], metric, cell),
@@ -6315,6 +6428,7 @@ function render() {
       else stat('Peak strain', f.peak * 100, '%');
     }
   }
+  while (metrics.children.length > index) metrics.lastElementChild.remove();
   $('first').disabled = run.first == null && run.frames.length === timing.frames;
   $('last').disabled = run.last == null && run.frames.length === timing.frames;
   $('probe').hidden = selected === null || comparing;
@@ -6344,9 +6458,11 @@ function render() {
   if (sensor && !comparing) cellDetail($('cellDetail'), settings, f, cell);
   const note =
     (moon && metric === 'speed' ? 'Speed in the Earth frame.' : traces[metric][2]) +
-    (comparing ? ' Green A · Blue B · Purple C.' : ' Amber marks transfer.') +
+    (comparing
+      ? ' ' + ids.map((id) => graphLabels[id]).join(' · ') + '.'
+      : ' Amber marks transfer.') +
     (timing.split ? ' Time scale changes at the dashed line.' : '') +
-    (activeIds().some((id) => runs[id].frames[i].coast) ? ' Free flight.' : '');
+    (ids.some((id) => runs[id].frames[i].coast) ? ' Free flight.' : '');
   if ($('graphNote').textContent !== note) $('graphNote').textContent = note;
 }
 
@@ -6446,7 +6562,21 @@ rateField.onblur = () => {
   }
   updateRates();
 };
+$('compareViews').onchange = () => {
+  const views = viewInputs
+    .filter((input) => input.checked)
+    .map((input) => input.value)
+    .join('');
+  if (!views) return sync();
+  settings.views = views;
+  // Adding or hiding a panel is a layout change. Keep the shared clock.
+  ensureRuns();
+  sync();
+  updateLink();
+  previous = 0;
+};
 $('compare').onclick = () => {
+  if (comparing && !settings.views.includes(settings.rule)) settings.rule = settings.views[0];
   comparing = !comparing;
   if (!settings.syncTime) selected = null;
   seek(settings.syncTime ? cursor : 0);
@@ -6477,8 +6607,11 @@ $('track').onclick = () => {
 $('scene').onclick = (e) => {
   if (comparing) {
     const el = $('scene'),
-      part = el.clientWidth < 630 ? e.offsetY / el.clientHeight : e.offsetX / el.clientWidth;
-    choose('rule', allRules[Math.min(2, Math.floor(part * 3))]);
+      ids = activeIds(),
+      part = comparisonRows(el.clientWidth, ids.length)
+        ? e.offsetY / el.clientHeight
+        : e.offsetX / el.clientWidth;
+    choose('rule', ids[Math.min(ids.length - 1, Math.floor(part * ids.length))]);
     return;
   }
   let nearest = 20;
@@ -6907,6 +7040,7 @@ $('upload').onchange = async (e) => {
     )
       throw Error('Choose a simulator settings file.');
     settings = validate({
+      views: defaults.views,
       chaseSpeed: defaults.chaseSpeed,
       gateSpeed: defaults.gateSpeed,
       syncTime: true,

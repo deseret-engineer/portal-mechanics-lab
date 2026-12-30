@@ -1,5 +1,5 @@
 import { geometry, jetWidth, jetSpeed, MPH } from './geometry.js';
-import { rules } from './settings.js';
+import { rules, visibleRules } from './settings.js';
 
 import { layout, envelope } from './camera.js';
 import { brush, stick, lunarScene } from './art.js';
@@ -866,7 +866,7 @@ export function renderScene(canvas, p, runs, index, compare, selection, size) {
   const { ctx: c, w, h } = surface(canvas, size);
   const b = brush(c),
     { text, box, line, dot, scaleMark } = b;
-  const ids = compare ? ['A', 'B', 'C'] : [p.rule];
+  const ids = visibleRules(p, compare);
   const frames = ids.map((k) => runs[k].frames[index]);
   const view = layout(p, w, h, compare, frames);
   const { panelW: W, panelH: H, sourceBox: S, exitBox: E, rows, stacked, compact } = view;

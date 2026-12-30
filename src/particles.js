@@ -1,4 +1,5 @@
 import { canSection } from './can.js';
+import { fillSand } from './sand.js';
 
 export function particles(p, h) {
   if (p.object === 'can') return canSection(p, h);
@@ -11,31 +12,9 @@ export function particles(p, h) {
     diagonal = [],
     row = [],
     column = [];
-  const cells = new Int32Array(n * n).fill(-1),
-    sand = p.object === 'sand';
-  if (sand) {
-    // A staggered triangular packing. Perturbations use a local seed, so
-    // every comparison sees the same pile without sharing any live state.
-    let state = p.seed;
-    function random() {
-      state = (Math.imul(1664525, state) + 1013904223) >>> 0;
-      return state / 4294967296 - 0.5;
-    }
-    const pitch = (h * p.packing) / 100,
-      rise = pitch * Math.sqrt(0.75);
-    const slope = Math.tan((p.slope * Math.PI) / 180),
-      jitter = (pitch - h) * 0.55;
-    for (let r = 0; r * rise < p.size; r++) {
-      const half = (p.size - h) * 0.5 - (r * rise) / slope;
-      const shift = r % 2 ? 0.5 : 0,
-        m = Math.floor(half / pitch - shift + 1e-8);
-      if (m < 0) break;
-      for (let a = -m; a <= m + (r % 2); a++) {
-        x.push((a - shift) * pitch + jitter * random());
-        z.push(-p.size - p.gap + h * 0.5 + r * rise + (r ? jitter * random() : 0));
-      }
-    }
-  } else
+  if (p.object === 'sand') fillSand(p, x, z);
+  else {
+    const cells = new Int32Array(n * n).fill(-1);
     for (let r = 0; r < n; r++)
       for (let col = 0; col < n; col++) {
         if (
@@ -65,6 +44,7 @@ export function particles(p, h) {
           if (col < n - 1) add(cell - n + 1, true);
         }
       }
+  }
   return {
     x: Float64Array.from(x),
     z: Float64Array.from(z),

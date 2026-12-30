@@ -107,5 +107,14 @@ export function meterPanel(element, onPick) {
       button.setAttribute('aria-pressed', String(selected === i));
     }
   }
-  return { setup, paint };
+  return {
+    setup,
+    paint,
+    get peak() {
+      return peak;
+    },
+    set peak(value) {
+      peak = value;
+    },
+  };
 }

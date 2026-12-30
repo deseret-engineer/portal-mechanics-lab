@@ -10,7 +10,10 @@ export function surface(canvas) {
     h = canvas.clientHeight;
   const density = Math.min(
     2.5,
-    Math.max(canvas.id === 'scene' ? 2 : 1, window.devicePixelRatio || 1),
+    Math.max(
+      canvas.id === 'scene' || canvas.id === 'stitchedScene' ? 2 : 1,
+      window.devicePixelRatio || 1,
+    ),
   );
   if (canvas.width !== Math.round(w * density) || canvas.height !== Math.round(h * density)) {
     canvas.width = Math.round(w * density);
@@ -295,7 +298,7 @@ function paintExit(b, view, p, t) {
   };
 }
 
-function palette(p) {
+export function palette(p) {
   const rgb = (hex) => [1, 3, 5].map((k) => Number.parseInt(hex.slice(k, k + 2), 16));
   const colors = [
     rgb(isNight() && p.cool === '#416483' ? '#91b4d2' : p.cool),
@@ -312,12 +315,13 @@ function palette(p) {
   });
 }
 
-function material(b, view, p, f, right, colors, hits, selection) {
+// A null side draws every node in the shared, unfolded coordinate system.
+export function material(b, view, p, f, right, colors, hits, selection) {
   const { c, line } = b;
   const rect = right ? view.exitBox : view.sourceBox;
   const scale = right ? view.q : view.k,
     project = right ? view.dest : view.source;
-  const pitch = (p.size * scale) / p.resolution;
+  const pitch = (f.spacing ?? p.size / p.resolution) * scale;
   b.clip(rect);
   if (p.object === 'sensor') {
     stick(b, p, f, right, project, scale, hits, selection, !hits);
@@ -338,8 +342,8 @@ function material(b, view, p, f, right, colors, hits, selection) {
     c.lineCap = 'round';
     for (let pass = 0; pass < 3; pass++)
       for (let i = 4; i < d.length; i += 4) {
-        const a = !!d[i - 1] === right,
-          b = !!d[i + 3] === right;
+        const a = right === null || !!d[i - 1] === right,
+          b = right === null || !!d[i + 3] === right;
         if (!a && !b) continue;
         let x = d[i - 4],
           z = d[i - 3],
@@ -372,7 +376,7 @@ function material(b, view, p, f, right, colors, hits, selection) {
   const buckets = [];
   let marker = null;
   for (let i = 0; i < f.data.length; i += 4) {
-    if (!!f.data[i + 3] !== right) continue;
+    if (right !== null && !!f.data[i + 3] !== right) continue;
     const [x, y] = project(f.data[i], f.data[i + 1], f.t);
     if (x < rect.x - r || x > rect.x + rect.w + r || y < rect.y - r || y > rect.y + rect.h + r)
       continue;
@@ -386,6 +390,14 @@ function material(b, view, p, f, right, colors, hits, selection) {
     if (i / 4 === selection) marker = [x, y];
   }
   function disks(list, size, offset = 0) {
+    // For grains smaller than a pixel, a coverage-matched square avoids
+    // tessellating tens of thousands of almost invisible circles.
+    if (sand && size < 0.52) {
+      const side = size * 1.772454;
+      for (let j = 0; j < list.length; j += 2)
+        c.fillRect(list[j] - side / 2, list[j + 1] - side / 2, side, side);
+      return;
+    }
     c.beginPath();
     for (let j = 0; j < list.length; j += 2) {
       c.moveTo(list[j] + size, list[j + 1] + offset);

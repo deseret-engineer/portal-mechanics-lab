@@ -141,13 +141,18 @@ export function stick(b, p, f, right, project, k, hits, focus, compare) {
     spec = sensorSpec(p),
     { rail, pitch, count } = spec;
   const [ox, oy] = project(0, 0, f.t);
-  const a = right ? (-p.angle * Math.PI) / 180 : p.scene === 'floor' ? Math.PI / 2 : -Math.PI / 2;
+  const folded = right === false && p.scene === 'floor';
+  const a = right ? (-p.angle * Math.PI) / 180 : folded ? Math.PI / 2 : -Math.PI / 2;
   c.save();
   c.translate(ox, oy);
   c.rotate(a);
-  c.scale(k, k * (!right && p.scene === 'floor' ? -1 : 1));
+  c.scale(k, k * (folded ? -1 : 1));
   const data = f.data;
-  const node = (i) => ({ x: data[4 * i + 1], y: data[4 * i], out: !!data[4 * i + 3] });
+  const node = (i) => ({
+    x: data[4 * i + 1],
+    y: data[4 * i],
+    out: right === null ? null : !!data[4 * i + 3],
+  });
   function runs(indices) {
     const lines = [];
     let path = [];

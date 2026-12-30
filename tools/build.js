@@ -11,6 +11,7 @@ const flatten = (names) =>
     )
     .join('\n');
 const worker = flatten([
+  'sand',
   'geometry',
   'portal',
   'flight',
@@ -23,13 +24,16 @@ const worker = flatten([
 ]);
 const app = flatten([
   'settings',
+  'sand',
   'geometry',
   'sensor',
   'camera',
   'art',
   'drawing',
+  'stitched',
   'insight',
   'meters',
+  'share',
   'app',
 ]);
 const html = read('shell.html')

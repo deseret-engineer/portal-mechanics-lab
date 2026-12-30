@@ -46,11 +46,27 @@
         <nav aria-label="Project">
           <button id="theme" title="Toggle dark mode" aria-label="Dark mode"></button>
           <button id="help" data-icon="help">How it works</button>
-          <button id="load" data-icon="load">Load</button>
-          <button id="save" data-icon="save">Save</button>
+          <button id="load" data-icon="load" title="Load a settings file">Load</button>
+          <button id="save" data-icon="save" title="Save a settings file">Save</button>
+          <button
+            id="copyLink"
+            class="primary"
+            data-icon="link"
+            title="Copy this setup, including the current frame when paused"
+          >
+            Copy link
+          </button>
           <input id="upload" type="file" accept=".json,application/json" hidden />
         </nav>
       </div>
+      <dialog id="linkFallback" aria-labelledby="linkTitle">
+        <div class="dialogHead">
+          <h2 id="linkTitle">Copy experiment link</h2>
+          <button data-icon="close" aria-label="Close" class="close"></button>
+        </div>
+        <label for="linkText">Copy this address to share your setup.</label>
+        <input id="linkText" type="text" readonly />
+      </dialog>
     </header>
     <main>
       <section class="stage card" aria-label="Experiment">
@@ -137,6 +153,44 @@
             aria-label="Loop playback"
             aria-pressed="true"
           ></button>
+        </div>
+        <div id="stitchPanel">
+          <label class="stitchHeader" for="stitched">
+            <svg
+              width="26"
+              height="22"
+              viewBox="0 0 26 22"
+              fill="none"
+              stroke-width="1.8"
+              aria-hidden="true"
+            >
+              <path d="M2 11a11 4.5 0 0 1 22 0" stroke="#2876fa" />
+              <rect
+                x="7"
+                y="2"
+                width="12"
+                height="18"
+                rx="2"
+                stroke="currentColor"
+                fill="var(--paper)"
+              />
+              <path d="M2 11a11 4.5 0 0 0 22 0" stroke="#f48121" />
+            </svg>
+            <strong>Stitched view</strong>
+            <span>Follow the whole object through the opening</span>
+            <input
+              id="stitched"
+              type="checkbox"
+              role="switch"
+              aria-label="Stitched view"
+              aria-controls="stitchedScene"
+            />
+          </label>
+          <canvas
+            id="stitchedScene"
+            hidden
+            aria-label="Whole object in portal coordinates. The hoop marks the opening."
+          ></canvas>
         </div>
       </section>
       <aside class="card">
@@ -238,8 +292,13 @@
         </p>
         <p>
           Only the lit segment transfers particles. The end caps block them. Outside the caps, a
-          particle can miss the entrance or hit the floor. Each particle crosses once. Negative exit
-          velocity can carry it behind blue.
+          particle can miss the entrance or hit the floor. Each particle crosses once. A mounted
+          exit deflects material that returns to its face. Floor launch has an open exit.
+        </p>
+        <h3>Stitched view</h3>
+        <p>
+          Both openings share one hoop. Read from orange to blue, with the exit direction up. The
+          dashed line marks the crossing plane. The camera follows the object.
         </p>
         <h3>Inspect a run</h3>
         <p>
@@ -250,19 +309,22 @@
         </p>
         <p>
           Opening width and offset are percentages of the object’s size. More settings controls
-          simulated time. Playback loop sets real seconds at 1×. Save and Load use local settings
-          files.
+          simulated time. Playback loop sets real seconds at 1×.
+        </p>
+        <p>
+          <b>Copy link</b> shares the setup. Pause first to include the exact frame. Save and Load
+          use local files.
         </p>
         <h3>Materials and sensors</h3>
         <p>
           Springs link the square and tube across the opening. The can bends at plastic hinges. Sand
-          grains repel on contact and can stick together. Warm colors estimate permanent
-          deformation.
+          can start as a pile, box, disk or ring. Adjust grain density in More settings. Warm colors
+          estimate permanent deformation.
         </p>
         <p>
           Each stick cell has a mass between two segmented springs. Red shows axial load magnitude
           on a logarithmic scale. Positive points toward sensor 1. Peak holds the maximum since
-          launch. Travel stops limit readings.
+          launch. Wind acts on the housing. Travel stops limit readings.
         </p>
         <h3>Earth and Moon</h3>
         <p>

@@ -3,6 +3,8 @@ import { defaults } from '../src/settings.js';
 import { simulation } from '../src/engine.js';
 
 for (const [name, options] of Object.entries({
+  'Moon A': { scene: 'moon', angle: 90 },
+  'Moon B': { scene: 'moon', angle: 90, rule: 'B' },
   'Square A': {},
   'Square B': { rule: 'B' },
   'Can crush B': { object: 'can', scene: 'plate', rule: 'B' },

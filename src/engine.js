@@ -55,17 +55,67 @@ export function simulation(p) {
     frame = 0;
   v.fill(moon ? 0 : p.speed);
 
+  // A bond between the two spaces must pass through the clear opening.
+  // If the straight segment would pierce the post, take the shortest
+  // two-leg route via the lip. The post supplies the change of direction.
+  // Only tension wraps round a corner. Slack links cannot pull the tail
+  // into the solid rim, and local contact still handles compression.
+  function edgeTension(e, i, j) {
+    const zi = Math.abs(z[i]),
+      zj = Math.abs(z[j]);
+    const sum = zi + zj;
+    const crossing = sum ? (x[i] * zj + x[j] * zi) / sum : 0.5 * (x[i] + x[j]);
+    if (Math.abs(crossing) <= clear) return false;
+    const rim = Math.sign(crossing) * clear;
+    const ai = rim - x[i],
+      aj = rim - x[j],
+      bi = -z[i],
+      bj = -z[j];
+    const di = Math.sqrt(ai * ai + bi * bi) || 1e-12,
+      dj = Math.sqrt(aj * aj + bj * bj) || 1e-12;
+    const extension = di + dj - rest[e];
+    if (extension <= 0) return false;
+    const rate = -(u[i] * ai + v[i] * bi) / di - (u[j] * aj + v[j] * bj) / dj;
+    const force = Math.max(0, k * extension + c * rate) * factors[e];
+    fx[i] += (force * ai) / di;
+    fz[i] += (force * bi) / di;
+    fx[j] += (force * aj) / dj;
+    fz[j] += (force * bj) / dj;
+    return true;
+  }
+
   function internalForces(dt) {
+    const split = total !== 0 && total !== n;
     const plastic = Math.min(1, p.flow * dt);
     fx.fill(0);
     fz.fill(0);
     pairs = collide(u, v, fx, fz, transferred);
     peakPairs = Math.max(peakPairs, pairs);
     if (bend) bend(u, v, fx, fz, strain, plastic);
-    for (let e = 0; e < from.length; e++) {
+    // Keep the hot spring loop free of edge checks. Only split the
+    // range for links whose path might wrap around a rim.
+    let start = 0;
+    if (nearRim && split) {
+      for (let e = 0; e < from.length; e++) {
+        const i = from[e],
+          j = to[e];
+        if (
+          transferred[i] !== transferred[j] &&
+          (Math.abs(x[i]) > clear || Math.abs(x[j]) > clear)
+        ) {
+          if (start < e) springs(start, e, plastic);
+          start = edgeTension(e, i, j) ? e + 1 : e;
+        }
+      }
+    }
+    if (start < from.length) springs(start, from.length, plastic);
+  }
+
+  function springs(start, end, plastic) {
+    for (let e = start; e < end; e++) {
       const i = from[e],
-        j = to[e],
-        dx = x[j] - x[i],
+        j = to[e];
+      const dx = x[j] - x[i],
         dz = z[j] - z[i];
       const d = Math.sqrt(dx * dx + dz * dz) || 1e-12,
         inv = 1 / d,
@@ -93,15 +143,19 @@ export function simulation(p) {
   const floorLaunch = p.scene === 'floor';
   const front = Math.max(...z);
   const clear = axes.half - radius;
+  const reach = radius + axes.rim * 0.12;
+  let nearRim = false;
   const rebound = sand ? p.bounce / 100 : 0;
   function integrate(events, dt, elapsed) {
     internalForces(dt);
+    nearRim = false;
     const sweep = elapsed > closing ? 0 : axes.sweep;
     const floor = Math.min(0, axes.sweep * elapsed - axes.height) + radius;
     const air = moon ? 1 - Math.exp(-p.air * dt) : 0;
     const stopped = elapsed > closing && elapsed - dt <= closing;
     for (let i = 0; i < n; i++) {
-      const outside = transferred[i];
+      const outside = transferred[i],
+        startZ = z[i];
       u[i] += dt * (fx[i] - (outside ? exitGravity * axes.cos : 0));
       v[i] += dt * (fz[i] + (outside ? exitGravity * axes.sin : sourceGravity));
 
@@ -113,7 +167,8 @@ export function simulation(p) {
       }
       if (
         (outside || (z[i] + v[i] * dt < 0 && (!support || floor < 0))) &&
-        Math.abs(x[i]) + Math.abs(u[i] * dt) < clear
+        (Math.abs(x[i]) + Math.abs(u[i] * dt) < clear ||
+          (outside && startZ > reach && startZ + dt * v[i] > reach))
       ) {
         x[i] += dt * u[i];
         z[i] += dt * v[i];
@@ -122,6 +177,8 @@ export function simulation(p) {
         gate.move(i, dt, elapsed, radius, radius, events, !outside && support ? floor : -Infinity)
       )
         total++;
+      if (transferred[i] && z[i] < 0 && (!outside || startZ >= 0)) gate.supportExit(i, !outside);
+      if (Math.abs(x[i]) > clear) nearRim = true;
       if (stopped && !transferred[i] && z[i] > 0) v[i] -= axes.sweep;
       if (impact && transferred[i] && z[i] >= barrier && Math.abs(x[i]) <= axes.half + radius) {
         hit = true;
@@ -131,31 +188,55 @@ export function simulation(p) {
       }
     }
   }
-  const advance = scheduler(timing, n, integrate, (t, dt) => {
+  // Uniform approach has an analytic solution until the first contact.
+  // For a lunar run it is valid only in the full-strength core of the
+  // incoming flow. Partial airflow, contact and cohesion need substeps.
+  const core = x.every((X) => Math.abs(X) <= axes.half * 0.75);
+  const terminal = Math.max(0, p.speed + sourceGravity / p.air);
+  const initialFlight = p.fast && !can && (!sand || !p.cohesion) && (!moon || core);
+  const approach = (dt, v0) =>
+    moon
+      ? terminal * dt + ((terminal - v0) * Math.expm1(-p.air * dt)) / p.air
+      : dt * (v0 + (floorLaunch ? 0.5 * sourceGravity * dt : 0));
+  const runway = -front - radius - axes.rim * 0.12;
+  let traveled = 0,
+    unloaded = initialFlight && runway > 0;
+  function skip(t, dt) {
     if (total === n) {
       pairs = 0;
       return coast(t, dt);
     }
-    // Exact uniform free fall, or static equilibrium before the press
-    // arrives. Leave at least one contact radius for the detailed solver.
-    if (t === 0 || (!total && t * p.speed < -front)) {
-      const end = t + dt;
-      const gravity = floorLaunch ? sourceGravity : 0;
-      if (
-        !moon &&
-        !sand &&
-        p.fast &&
-        front + end * (p.speed + 0.5 * end * gravity) < -radius - axes.rim * 0.12
-      ) {
-        for (let i = 0; i < n; i++) {
-          z[i] += dt * (p.speed + gravity * (t + dt * 0.5));
-          v[i] = p.speed + gravity * end;
-        }
-        return true;
+    if (!unloaded) return false;
+    const v0 = v[0];
+    let distance = approach(dt, v0);
+    if (traveled + distance >= runway) {
+      // Stop short of the earliest possible rim contact. This also
+      // resolves the approach when a long frame straddles first contact.
+      unloaded = false;
+      let lo = 0,
+        hi = dt;
+      for (let n = 0; n < 30; n++) {
+        const mid = (lo + hi) * 0.5;
+        if (traveled + approach(mid, v0) < runway) lo = mid;
+        else hi = mid;
       }
+      dt = lo;
+      if (dt <= timing.dt) return false;
+      distance = approach(dt, v0);
     }
-    return false;
-  });
+    traveled += distance;
+    const speed = moon
+      ? terminal + (v0 - terminal) * Math.exp(-p.air * dt)
+      : v0 + (floorLaunch ? sourceGravity * dt : 0);
+    for (let i = 0; i < n; i++) {
+      z[i] += distance;
+      v[i] = speed;
+    }
+    return dt;
+  }
+  const advance = scheduler(timing, n, integrate, skip, () =>
+    total === n && !sand ? timing.freeDt : timing.dt,
+  );
 
   function sample() {
     if (frame >= frames) return null;
@@ -191,6 +272,7 @@ export function simulation(p) {
     const relativeSpeed = total ? Math.hypot(along, normal) : 0;
     return {
       frame: frame++,
+      spacing: h,
       t,
       events,
       data,
@@ -205,6 +287,7 @@ export function simulation(p) {
       tangent: total ? along + p.slide : 0,
       hit,
       rimHits: gate.contacts,
+      faceHits: gate.faceHits,
       pairs,
       peakPairs,
       coast: cruising,

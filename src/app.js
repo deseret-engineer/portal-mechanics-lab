@@ -1,5 +1,8 @@
+import { renderStitched } from './stitched.js';
+import { experimentHash, metricOptions, publicExperimentURL, readExperiment } from './share.js';
 import { meterPanel } from './meters.js';
-import { bodies, setups, rules, defaults, validate, controls } from './settings.js';
+import { sandLayout } from './sand.js';
+import { bodies, setups, rules, defaults, validate, controls, sandShapes } from './settings.js';
 import { geometry, plan } from './geometry.js';
 import { renderScene } from './drawing.js';
 import { traces, numberValue, measure, explain, chart, cellDetail } from './insight.js';
@@ -7,6 +10,7 @@ import { traces, numberValue, measure, explain, chart, cellDetail } from './insi
 const $ = (id) => document.getElementById(id);
 const icons = {
   sun: 'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+  link: 'M9 15l6-6m-3-3 2.5-2.5a4.25 4.25 0 0 1 6 6L17 13M7 11l-3.5 3.5a4.25 4.25 0 0 0 6 6L12 18',
   save: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
   load: 'M12 15V3M7 8l5-5 5 5M4 15v5h16v-5',
   help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3v.2',
@@ -69,6 +73,7 @@ const meters = meterPanel($('meters'), (index) => {
     cell = index;
     $('metric').value = 'reading';
   }
+  updateLink();
   redraw = true;
 });
 const themeButton = $('theme');
@@ -111,6 +116,67 @@ function message(str) {
   $('message').textContent = str;
   notice = setTimeout(() => ($('message').hidden = true), 5500);
 }
+// Persist deliberate changes, never the running animation clock. Debouncing
+// lets a scrub or repeated key press settle before replacing the same entry.
+let linkTimer;
+function updateLink() {
+  clearTimeout(linkTimer);
+  linkTimer = setTimeout(writeLink, 100);
+}
+function writeLink() {
+  clearTimeout(linkTimer);
+  const hash = experimentHash({
+    settings,
+    comparing,
+    cell,
+    peak: meters.peak,
+    rate: $('rate').value,
+    metric: $('metric').value,
+    frame: playing ? null : cursor,
+  });
+  if (hash !== location.hash && !(hash === '#v=1' && !location.hash)) {
+    try {
+      history.replaceState(history.state, '', hash);
+    } catch {
+      // Sandboxed and local-file views can disallow URL replacement.
+      // Copy link still uses the current controls.
+    }
+  }
+  return hash;
+}
+function openLink() {
+  clearTimeout(linkTimer);
+  const rates = [...$('rate').options].map((o) => o.value);
+  let view;
+  try {
+    view = readExperiment(location.hash, rates);
+  } catch {
+    view = readExperiment('', rates);
+    message('Invalid experiment link. Showing defaults.');
+  }
+  settings = view.settings;
+  comparing = view.comparing;
+  cell = view.cell;
+  meters.peak = view.peak;
+  $('rate').value = view.rate;
+  recalculate(view.frame === null);
+  if (view.frame !== null) seek(view.frame);
+  $('metric').value = view.metric;
+}
+window.addEventListener('hashchange', openLink);
+$('copyLink').onclick = async () => {
+  const url = publicExperimentURL(writeLink());
+  const paused = !playing;
+  try {
+    await navigator.clipboard.writeText(url);
+    message(paused ? 'Copied the setup and paused frame.' : 'Copied the experiment link.');
+  } catch {
+    $('linkText').value = url;
+    $('linkFallback').showModal();
+    $('linkText').focus();
+    $('linkText').select();
+  }
+};
 function rangeFill(el) {
   el.style.setProperty('--fill', (100 * (el.value - el.min)) / (el.max - el.min) + '%');
 }
@@ -153,7 +219,8 @@ function calculate(id) {
 }
 function ensureRuns() {
   // Retain a small number of computed timelines, evict other large runs.
-  const estimate = timing.frames * settings.resolution ** 2 * 16;
+  const count = settings.object === 'sand' ? sandLayout(settings).count : settings.resolution ** 2;
+  const estimate = timing.frames * count * 16;
   if (!comparing && estimate > 48e6) {
     for (const id of allRules)
       if (id !== settings.rule) {
@@ -165,6 +232,7 @@ function ensureRuns() {
 }
 function setPlaying(value) {
   playing = value;
+  updateLink();
   previous = 0;
   $('play').innerHTML = icon(playing ? 'pause' : 'play', 19);
   $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
@@ -172,6 +240,7 @@ function setPlaying(value) {
 function seek(frame) {
   requested = null;
   cursor = Math.min(end(), Math.max(0, frame));
+  updateLink();
   phase = ((1 - settings.hold / 100) * cursor) / end();
   previous = 0;
   redraw = true;
@@ -277,6 +346,7 @@ function numericField(key, target, quick) {
       slider.value = value;
       rangeFill(slider);
       if (key !== 'loop') recalculate();
+      else updateLink();
     };
     slider.oninput = () => {
       box.value = slider.value;
@@ -303,6 +373,7 @@ function sync() {
     );
   pressed($('compare'), comparing);
   $('syncTime').checked = settings.syncTime;
+  syncStitch();
   pressed($('repeat'), settings.repeat);
   $('viewport').classList.toggle('comparing', comparing);
   $('window').classList.toggle('instrumented', settings.object === 'sensor');
@@ -337,12 +408,7 @@ function sync() {
     .setAttribute('aria-label', speedName + ' slider');
   const sensor = settings.object === 'sensor',
     current = $('metric').value;
-  const available = sensor
-    ? ['reading', 'offset', 'speed', 'normal', 'progress']
-    : ['speed', 'normal', 'progress', 'width'];
-  if (!sensor && settings.object !== 'sand') available.push('strain');
-  available.push('relativeSpeed', 'rimHits', 'pairs');
-  if (moon) available.splice(sensor ? 2 : 0, 0, 'localSpeed');
+  const available = metricOptions(settings);
   $('metric').replaceChildren(
     ...available.map(
       (k) =>
@@ -375,6 +441,17 @@ function sync() {
   redraw = true;
 }
 
+function syncStitch() {
+  $('stitched').checked = settings.stitched;
+  $('stitchedScene').hidden = !settings.stitched;
+  $('stitchedScene').classList.toggle('parallel', comparing);
+}
+$('stitched').onchange = () => {
+  settings.stitched = $('stitched').checked;
+  syncStitch();
+  redraw = true;
+  updateLink();
+};
 let lastPaint = [];
 function render() {
   const run = runs[settings.rule],
@@ -394,6 +471,8 @@ function render() {
     hits = [];
     lastPaint = [];
     $('scene').dataset.frame = '-1';
+    $('stitchedScene').dataset.frame = '-1';
+    $('stitchedScene').getContext('2d').clearRect(0, 0, 10000, 10000);
     $('scene').getContext('2d').clearRect(0, 0, 10000, 10000);
     $('metrics').replaceChildren();
     $('why').textContent =
@@ -414,6 +493,9 @@ function render() {
     selected,
     darkMode,
     settings.zoom,
+    settings.stitched,
+    $('stitchedScene').clientWidth,
+    $('stitchedScene').clientHeight,
     canvas.clientWidth,
     canvas.clientHeight,
     window.devicePixelRatio,
@@ -428,6 +510,15 @@ function render() {
       comparing,
       settings.object === 'sensor' ? cell : comparing ? null : selected,
     );
+    if (settings.stitched)
+      renderStitched(
+        $('stitchedScene'),
+        settings,
+        runs,
+        i,
+        comparing,
+        settings.object === 'sensor' ? cell : comparing ? null : selected,
+      );
   }
   meters.paint(settings, runs, i, cell, darkMode);
   $('scene').dataset.frame = i;
@@ -562,9 +653,14 @@ $('next').onclick = () => pauseAt(cursor + 1);
 $('timeline').oninput = (e) => pauseAt(+e.target.value);
 $('repeat').onclick = () => {
   settings.repeat = !settings.repeat;
+  updateLink();
   pressed($('repeat'), settings.repeat);
 };
-$('syncTime').onchange = () => (settings.syncTime = $('syncTime').checked);
+$('syncTime').onchange = () => {
+  settings.syncTime = $('syncTime').checked;
+  updateLink();
+};
+$('rate').onchange = updateLink;
 $('compare').onclick = () => {
   comparing = !comparing;
   if (!settings.syncTime) selected = null;
@@ -573,7 +669,10 @@ $('compare').onclick = () => {
   sync();
   previous = 0;
 };
-$('metric').onchange = () => (redraw = true);
+$('metric').onchange = () => {
+  redraw = true;
+  updateLink();
+};
 for (const id of ['first', 'last'])
   $(id).onclick = () => {
     setPlaying(false);
@@ -610,6 +709,7 @@ $('scene').onclick = (e) => {
     if (selected !== null) {
       cell = selected;
       $('metric').value = 'reading';
+      updateLink();
     }
     selected = null;
     redraw = true;
@@ -623,6 +723,7 @@ $('scene').onclick = (e) => {
 };
 for (const [id, step] of Object.entries({ zoomOut: -0.15, zoomIn: 0.15, zoomHome: 0 })) {
   $(id).onclick = () => {
+    updateLink();
     settings.zoom = step ? Math.max(0.5, Math.min(2, +(settings.zoom + step).toFixed(2))) : 1;
     redraw = true;
   };
@@ -644,6 +745,7 @@ window.addEventListener('keydown', (event) => {
 });
 $('reset').onclick = () => {
   settings = { ...defaults };
+  meters.peak = false;
   cell = 0;
   comparing = false;
   $('rate').value = 1;
@@ -674,7 +776,7 @@ for (const b of document.querySelectorAll('[data-demo]')) {
       sensor: { scene: 'floor', angle: 35, rule: 'C', spring: 2200, damping: 0.14 },
     }[object];
     cell = 0;
-    settings = { ...defaults, object, ...preset };
+    settings = { ...defaults, object, stitched: settings.stitched, ...preset };
     comparing = false;
     $('rate').value = '1';
     recalculate(true);
@@ -682,6 +784,67 @@ for (const b of document.querySelectorAll('[data-demo]')) {
       document.querySelector('.stage').scrollIntoView({ block: 'start' });
   };
 }
+function sandControls() {
+  const shape = $('edit-sandShape');
+  const custom = $('edit-customDensity');
+  const grains = $('edit-grainsAcross');
+  const resolution = $('edit-resolution');
+  const count = document.createElement('output');
+  count.id = 'sandCount';
+  count.className = 'hint';
+  grains.min = 12;
+  grains.value = settings.grainsAcross || settings.resolution;
+  grains.closest('.option').after(count);
+  function update() {
+    const pile = shape.value === 'pile';
+    $('edit-slope').disabled = !pile;
+    $('edit-slope').closest('.option').hidden = !pile;
+    resolution.disabled = custom.checked;
+    resolution.closest('.option').hidden = custom.checked;
+    grains.disabled = !custom.checked;
+    grains.closest('.option').hidden = !custom.checked;
+    const values = { ...settings, sandShape: shape.value, grainsAcross: 0 };
+    for (const key of [
+      'resolution',
+      'grainsAcross',
+      'packing',
+      'slope',
+      'seed',
+      'size',
+      'samples',
+    ]) {
+      const input = $('edit-' + key);
+      if (input.disabled) continue;
+      if (!input.validity.valid) {
+        count.textContent = '';
+        return;
+      }
+      values[key] = +input.value;
+    }
+    const { count: total, across } = sandLayout(values);
+    const capped = across < (values.grainsAcross || values.resolution);
+    count.textContent =
+      total.toLocaleString('en-US') +
+      ' grains · ' +
+      across +
+      ' across' +
+      (capped ? ' (limit reached)' : '');
+  }
+  for (const key of [
+    'resolution',
+    'grainsAcross',
+    'customDensity',
+    'sandShape',
+    'packing',
+    'slope',
+    'seed',
+    'size',
+    'samples',
+  ])
+    $('edit-' + key).oninput = update;
+  update();
+}
+
 function openSettings() {
   const target = $('fields');
   target.replaceChildren();
@@ -702,7 +865,23 @@ function openSettings() {
       part.append(hint);
     }
     for (const key of list.filter(Boolean)) {
-      if (controls[key]) numericField(key, part, false);
+      if (key === 'sandShape' || key === 'customDensity') {
+        const label = document.createElement('label');
+        label.className = 'option';
+        label.textContent = key === 'sandShape' ? 'Shape' : 'Custom grain density';
+        const input = document.createElement(key === 'sandShape' ? 'select' : 'input');
+        input.id = 'edit-' + key;
+        if (key === 'sandShape') {
+          for (const [value, name] of Object.entries(sandShapes))
+            input.add(new Option(name, value));
+          input.value = settings.sandShape;
+        } else {
+          input.type = 'checkbox';
+          input.checked = !!settings.grainsAcross;
+        }
+        label.append(input);
+        part.append(label);
+      } else if (controls[key]) numericField(key, part, false);
       else {
         const label = document.createElement('label');
         label.className = 'option';
@@ -737,9 +916,20 @@ function openSettings() {
   if (sand)
     group(
       'Sand',
-      ['slope', 'packing', 'seed', 'friction', 'bounce', 'cohesion'],
+      [
+        'sandShape',
+        'customDensity',
+        'resolution',
+        'grainsAcross',
+        'slope',
+        'packing',
+        'seed',
+        'friction',
+        'bounce',
+        'cohesion',
+      ],
       true,
-      '100% spacing packs grains tightly. Cohesion makes grains stick.',
+      'Custom density sets 12–300 grains across, independent of other objects.',
     );
   if (obj === 'can')
     group(
@@ -752,7 +942,7 @@ function openSettings() {
     'Object and surroundings',
     [
       'size',
-      !sensor && 'resolution',
+      !sensor && !sand && 'resolution',
       obj === 'tube' && 'wall',
 
       sensor && 'cells',
@@ -770,7 +960,7 @@ function openSettings() {
   );
   if (sensor && settings.scene === 'plate')
     $('edit-stop').value = Math.max(settings.size, settings.stop);
-  const sizeTitle = { can: 'Can height', sand: 'Pile width', sensor: 'Stick length' }[obj];
+  const sizeTitle = { can: 'Can height', sand: 'Sand width', sensor: 'Stick length' }[obj];
   if (sizeTitle) document.querySelector('[for=edit-size]').textContent = sizeTitle;
   if (sand) document.querySelector('[for=edit-resolution]').textContent = 'Grains per width';
   if (obj === 'can')
@@ -809,6 +999,7 @@ function openSettings() {
     'orange',
     'blue',
   ]);
+  if (sand) sandControls();
   $('edit-fit').onchange = () => {
     $('edit-duration').disabled = $('edit-fit').checked;
     if ($('edit-fit').checked) $('edit-duration').value = timing.window.toFixed(3);
@@ -826,8 +1017,9 @@ $('orbitEnabled').onchange = (e) => {
 $('editor').onsubmit = (e) => {
   e.preventDefault();
   const data = { ...settings };
-  for (const input of $('fields').querySelectorAll('input')) {
-    if (input.disabled) continue;
+  if (data.object === 'sand') data.grainsAcross = 0;
+  for (const input of $('fields').querySelectorAll('input,select')) {
+    if (input.disabled || input.id === 'edit-customDensity') continue;
     const key = input.id.slice(5);
     data[key] =
       input.type === 'checkbox'
@@ -897,11 +1089,14 @@ $('upload').onchange = async (e) => {
       throw Error('Choose a simulator settings file.');
     settings = validate({
       syncTime: true,
+      stitched: false,
       opening: defaults.opening,
       offset: defaults.offset,
       fast: defaults.fast,
       focus: defaults.focus,
       jet: defaults.jet,
+      sandShape: defaults.sandShape,
+      grainsAcross: defaults.grainsAcross,
       slope: defaults.slope,
       packing: defaults.packing,
       seed: defaults.seed,
@@ -932,6 +1127,8 @@ $('upload').onchange = async (e) => {
   }
   e.target.value = '';
 };
-new ResizeObserver(() => (redraw = true)).observe($('scene'));
-recalculate(true);
+const resize = new ResizeObserver(() => (redraw = true));
+resize.observe($('scene'));
+resize.observe($('stitchedScene'));
+openLink();
 requestAnimationFrame(tick);

@@ -319,6 +319,71 @@ try {
   await settle();
   await click('help');
   await page.click('#guide .close');
+  // A paused experiment should open directly at the same frame, including
+  // its full-object rendering. Block clipboard writes to test the fallback.
+  await option('sand');
+  await option('B');
+  await click('advanced');
+  await page.selectOption('#edit-sandShape', 'ring');
+  await page.check('#edit-customDensity');
+  await page.fill('#edit-grainsAcross', '66');
+  assert.match(await page.innerText('#sandCount'), /66 across/);
+  await page.click('#editor button[type=submit]');
+  await settle();
+  await seek(41);
+  await click('stitched');
+  await page.waitForFunction(() => document.querySelector('#stitchedScene').dataset.frame === '41');
+  await page.waitForFunction(() => location.hash.includes('stitched=1'));
+  const shared = new URL(page.url()).hash;
+  assert.match(shared, /sandShape=ring/);
+  assert.match(shared, /frame=41/);
+  assert.match(shared, /grainsAcross=66/);
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }),
+  );
+  await click('copyLink');
+  assert.equal(
+    await page.inputValue('#linkText'),
+    'https://deseret-engineer.github.io/portal-mechanics-lab/' + shared,
+  );
+  await page.click('#linkFallback .close');
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector('#stitchedScene').dataset.frame === '41');
+  assert.equal(await page.isChecked('#stitched'), true);
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play');
+  assert.equal(await page.inputValue('#timeline'), '41');
+  const pixels = await page.locator('#stitchedScene').evaluate((c) => {
+    const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let blue = 0,
+      orange = 0,
+      grains = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i],
+        g = data[i + 1],
+        b = data[i + 2];
+      if (b > 230 && g < 157 && r < 80) blue++;
+      if (r > 246 && g < 162 && g > 96 && b < 74) orange++;
+      if (r > 160 && r < 246 && g > 100 && g < 196 && b < 112) grains++;
+    }
+    return [blue, orange, grains];
+  });
+  assert.ok(
+    pixels.every((count) => count > 100),
+    pixels,
+  );
+  await click('compare');
+  await settle();
+  await page.setViewportSize({ width: 375, height: 920 });
+  await page.waitForFunction(() => document.querySelector('#stitchedScene').clientHeight > 600);
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
+  await seek(88);
+  assert.equal(await page.getAttribute('#stitchedScene', 'data-frame'), '88');
+  await click('stitched');
+  assert.equal(await page.isVisible('#stitchedScene'), false);
+  assert.equal(await page.inputValue('#timeline'), '88');
+  console.log(
+    'Stitched hoop, sand shapes, deep links, paused reload and clipboard fallback passed',
+  );
   assert.deepEqual(errors, []);
   console.log('Playback, compare, tracker, presets, controls, saved run and layouts passed.');
 } finally {

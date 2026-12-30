@@ -32,7 +32,7 @@ export function envelope(p, f) {
       if (f.data[i + 3]) include(f.data[i], f.data[i + 1], i / 4 < rail ? pitch * 0.54 : 0);
   } else {
     for (let i = 0; i < f.data.length; i += 4)
-      if (f.data[i + 3]) include(f.data[i], f.data[i + 1], p.size / p.resolution);
+      if (f.data[i + 3]) include(f.data[i], f.data[i + 1], f.spacing ?? p.size / p.resolution);
   }
   const result = { minX, minY, maxX, maxY, center: count ? [X / count, Y / count] : null };
   measured.set(f, result);
@@ -73,7 +73,7 @@ export function layout(p, w, h, comparison = false, frames = []) {
             span = Math.max(
               span,
               Math.abs(f.data[j]) +
-                (p.object === 'sensor' ? (L / p.cells) * 0.53 : L / p.resolution),
+                (p.object === 'sensor' ? (L / p.cells) * 0.53 : (f.spacing ?? L / p.resolution)),
             );
     k = Math.min(k, (divider * 0.46) / span);
   }

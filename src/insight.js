@@ -4,6 +4,11 @@ import { surface } from './drawing.js';
 
 export const traces = {
   rimHits: ['Barrier contacts', 'particles', 'Unique particles that touched a rim or the floor.'],
+  faceHits: [
+    'Exit support',
+    'particles',
+    'Particles deflected by the blue face or lunar ground after crossing.',
+  ],
   pairs: ['Self-contact', 'pairs', 'Nearby nonbonded pairs in contact at the last step.'],
   speed: ['Group speed in the room', 'm/s', 'Exit group speed in the platform frame.'],
   localSpeed: [
@@ -50,10 +55,14 @@ export function explain(p, f, last, cell = 0) {
     return f.rimHits
       ? 'Some particles missed the opening. Widen it or reduce the offset.'
       : 'Transfer incomplete. Check alignment or extend the run.';
+  if (p.object === 'sand' && f.faceHits && p.scene === 'press')
+    return 'The blue face redirects grains that would travel backward. Grains can still scatter sideways.';
   if (!full && f.rimHits)
     return f.rimHits + ' particles touched a barrier. Only the lit segment transfers material.';
   if (p.object === 'sensor') {
     if (f.limited[cell]) return 'Travel limit reached. The reading is clipped.';
+    if (p.scene === 'moon' && !f.total)
+      return 'Air pushes the housing. The enclosed masses lag on their springs.';
     if (!f.total) return 'Sensor 1 leads. Red shows axial load magnitude.';
     if (!full) return 'Each spring segment crosses independently. Watch the shock travel.';
     return Math.abs(f.readings[cell]) < 0.1

@@ -1,0 +1,105 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { defaults } from '../src/settings.js';
+import { experimentHash, publicExperimentURL, readExperiment } from '../src/share.js';
+
+const read = (hash) => readExperiment(hash, ['.1', '.25', '.5', '1', '2', '4']);
+
+test('A normal visit and a default setup link produce the same playing experiment', () => {
+  const base = read('');
+  assert.deepEqual(base.settings, defaults);
+  assert.equal(base.frame, null);
+  assert.equal(experimentHash(base), '#v=1');
+  assert.deepEqual(read('#v=1'), base);
+  assert.equal(
+    publicExperimentURL('#v=1'),
+    'https://deseret-engineer.github.io/portal-mechanics-lab/#v=1',
+  );
+});
+
+test('Shared links restore a paused comparison, selected sensor and playback settings', () => {
+  const state = {
+    settings: {
+      ...defaults,
+      object: 'sensor',
+      scene: 'moon',
+      rule: 'C',
+      angle: 90,
+      orbitalMotion: false,
+      earthSpin: -11.23,
+      syncTime: false,
+      repeat: false,
+      hold: 27,
+      fit: false,
+      duration: 75.125,
+      cells: 12,
+      fullScale: 2100,
+      blue: '#0fF3a3',
+      speed: 800,
+      loop: 20.1,
+    },
+    comparing: true,
+    rate: '.25',
+    cell: 11,
+    peak: true,
+    metric: 'localSpeed',
+    frame: 0,
+  };
+  const hash = experimentHash(state);
+  assert.ok(hash.startsWith('#v=1&'));
+  assert.ok(hash.includes('cell=12'));
+  assert.ok(hash.includes('blue=%230fF3a3'));
+  assert.ok(!hash.includes('resolution'));
+  assert.deepEqual(read(hash), state);
+  assert.deepEqual(read(new URL(publicExperimentURL(hash)).hash), state);
+  assert.equal(experimentHash(read(hash)), hash);
+});
+
+test('Paused frame indices survive an extended timeline and ordinary playing links omit them', () => {
+  const state = read(
+    '#v=1&scene=moon&angle=90&samples=300&duration=10000&fit=0&metric=faceHits&frame=299',
+  );
+  assert.equal(state.metric, 'faceHits');
+  assert.equal(state.frame, 299);
+  assert.equal(read(experimentHash(state)).frame, 299);
+  state.frame = null;
+  assert.ok(!experimentHash(state).includes('frame'));
+  assert.equal(read(experimentHash(state)).frame, null);
+});
+
+test('Unknown, duplicate and out-of-range settings are rejected without applying partial state', () => {
+  for (const raw of [
+    'speed=20',
+    'v=2',
+    'v=1&speed=1&speed=12',
+    'v=1&__proto__=1',
+    'v=1&object=constructor',
+    'v=1&metric=reading',
+    'v=1&compare=true',
+    'v=1&rate=0',
+    'v=1&frame=-1',
+    'v=1&samples=40&frame=40',
+    'v=1&frame=0.5',
+    'v=1&cells=3&cell=4',
+    'v=1&fast=undefined',
+    'v=1&angle=',
+    'v=1&gravity=NAN',
+    'v=1&gravity=1e999',
+    'v=1&speed=-1',
+    'v=1&blue=url%28evil%29',
+    'v=1&scene=moon&other=1',
+    'v=1&speed=' + '1'.repeat(4100),
+  ]) {
+    assert.throws(() => read('#' + raw), raw);
+  }
+  assert.deepEqual(read('').settings, defaults);
+});
+
+test('Sand shape and density round-trip with the same grain pattern', () => {
+  const state = read('#v=1&object=sand&sandShape=ring&grainsAcross=234&seed=2209');
+  assert.equal(state.settings.sandShape, 'ring');
+  assert.equal(state.settings.grainsAcross, 234);
+  assert.deepEqual(read(experimentHash(state)), state);
+  assert.throws(() => read('#v=1&object=sand&sandShape=other'));
+  assert.throws(() => read('#v=1&object=sand&grainsAcross=301'));
+});

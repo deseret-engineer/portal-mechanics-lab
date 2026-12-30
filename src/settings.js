@@ -5,6 +5,7 @@ export const bodies = {
   sand: 'Sand',
   sensor: 'Stick',
 };
+export const sandShapes = { pile: 'Pile', box: 'Box', disk: 'Disk', ring: 'Ring' };
 export const setups = {
   press: 'Moving press',
   floor: 'Floor launch',
@@ -33,6 +34,7 @@ export const controls = {
   bend: ['Hinge yield angle', '°', 7, 1, 60, 1],
   opening: ['Opening width', '%', 150, 10, 300, 1],
   offset: ['Object offset', '%', 0, -200, 200, 1],
+  grainsAcross: ['Grains across', '', 0, 0, 300, 1],
   slope: ['Pile angle', '°', 34, 10, 60, 1],
   packing: ['Initial spacing', '%', 101, 100, 135, 1],
   seed: ['Pattern seed', '', 42, 1, 99999, 1],
@@ -71,6 +73,7 @@ export const controls = {
 };
 export const defaults = {
   object: 'solid',
+  sandShape: 'pile',
   scene: 'press',
   rule: 'A',
   orbitalMotion: true,
@@ -79,6 +82,7 @@ export const defaults = {
   fast: true,
   focus: true,
   syncTime: true,
+  stitched: false,
   repeat: true,
   heat: true,
   arrows: true,
@@ -96,9 +100,10 @@ export function validate(input) {
   for (const [k, base] of Object.entries(defaults)) {
     const value = input[k],
       spec = controls[k];
-    const options = { object: bodies, scene: setups, rule: rules }[k];
+    const options = { object: bodies, scene: setups, rule: rules, sandShape: sandShapes }[k];
     const invalid =
       typeof value !== typeof base ||
+      (k === 'grainsAcross' && value !== 0 && value < 12) ||
       (options && !Object.hasOwn(options, value)) ||
       (spec &&
         (!Number.isFinite(value) ||

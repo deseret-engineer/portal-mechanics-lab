@@ -7,10 +7,25 @@ export function aperture(p, axes, x, z, u, v, passed) {
     outer = half + rim,
     floor = p.scene === 'floor';
   const touched = new Uint8Array(x.length);
-  let contacts = 0;
+  let contacts = 0,
+    faceHits = 0;
+  const restitution = p.object === 'sand' ? p.bounce / 100 : 0;
+  // Apply support after the crossing event. Only the incoming normal
+  // component changes. The tangent and the saved velocity rule stay intact.
+  function supportExit(i, fresh) {
+    if (!axes.backing || z[i] >= 0 || v[i] >= 0) return;
+    const at = x[i] - u[i] * (z[i] / v[i]);
+    if (!fresh && Math.abs(at) > axes.backing) return;
+    if (!(touched[i] & 2)) {
+      touched[i] |= 2;
+      faceHits++;
+    }
+    v[i] *= -restitution;
+    z[i] *= -restitution;
+  }
   function touch(i) {
-    if (!touched[i]) {
-      touched[i] = 1;
+    if (!(touched[i] & 1)) {
+      touched[i] |= 1;
       contacts++;
     }
   }
@@ -77,6 +92,10 @@ export function aperture(p, axes, x, z, u, v, passed) {
   }
   return {
     move,
+    supportExit,
+    get faceHits() {
+      return faceHits;
+    },
     get contacts() {
       return contacts;
     },

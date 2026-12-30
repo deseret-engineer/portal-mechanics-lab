@@ -11,17 +11,27 @@ Does a moving portal launch a stationary object? Test three velocity rules in a 
 1. Pick **Moving press** and **Square**. Use **First crossing** to see the top row reach the orange entrance. Until contact, the square should stay on the support.
 2. Click **Compare**. The three exits run at the same simulated time with the same initial conditions. Select a case to inspect it. **Sync time** holds the current time across case switches, even while another worker calculates. Different run lengths use the nearest available frame. Switch sync off to restart at zero.
 3. Set **Blue portal slide** to 30 m/s. Switch between A and C. Click a particle to read its horizontal and vertical velocity before and after crossing.
-4. Use **Try a setup** to crush an empty soda can, lift a sand pile toward a lunar exit, or send an instrumented stick through a floor portal.
+4. Turn on **Stitched view** below playback. Both openings line up as one hoop, with blue above orange. The dashed diameter marks the crossing plane. Drag the timeline to follow the whole object as it bends, separates or compresses.
+5. Select **Copy link** to share a run. Pause first to share an exact frame. The address updates with the settings, comparison mode, graph, sensor, playback options and Stitched view. The theme stays local. If clipboard access is blocked, copy the selected URL in the dialog.
+6. Use **Try a setup** to crush an empty soda can, lift a sand pile toward a lunar exit, or send an instrumented stick through a floor portal.
 
 | Rule | At the instant of crossing |
 | --- | --- |
-| **A · Platform** | Keep the velocity vector in the original room. A falling particle keeps falling, even if that takes it behind the exit plane. |
+| **A · Platform** | Keep the velocity vector in the original room. A falling particle keeps falling at the instant of transfer. |
 | **B · Object** | Carry the relative velocity field through the portal rotation. In the object's rotated frame, the velocity differences between its parts are preserved. |
 | **C · Blue exit** | Start at rest relative to the exit. If the blue opening moves, the particle moves with it. |
 
-These rules only apply at transfer. Bonds, collisions, gravity and air can change the observed velocity afterward. Each comparison panel shows the incoming and outgoing material. The three exit cameras share a scale and origin at each instant. Use the plot menu to inspect transfer, contact, speed or deformation.
+These rules apply at transfer. Bonds, collisions, gravity and air can change velocity afterward. The press and crush plate have a solid backing across the exit. The horizontal Moon exit sits flush with the ground. The floor launch has an open exit, so a falling particle can travel behind it in A. **Exit support** counts unique particles deflected by the backing. Each comparison panel shows the incoming and outgoing material. The three exit cameras share a scale and origin at each instant. Use the plot menu to inspect transfer, contact, speed or deformation.
 
 ![Synchronized comparison of the three portal rules](docs/comparison.png)
+
+## Stitched view
+
+[Compare a square under the press](https://deseret-engineer.github.io/portal-mechanics-lab/#v=1&object=solid&rule=B&stitched=1&frame=47&compare=1&resolution=42) · [Watch the lunar crossing](https://deseret-engineer.github.io/portal-mechanics-lab/#v=1&scene=moon&angle=90&stitched=1&frame=56) · [Try a ring of sand](https://deseret-engineer.github.io/portal-mechanics-lab/#v=1&object=sand&sandShape=ring&grainsAcross=105&opening=220&stitched=1&frame=41)
+
+![Stitched view of the same square under the three transfer rules](docs/stitched.png)
+
+This camera follows the material in the solver’s common coordinates. Its scale adjusts independently for each case. The main comparison cameras share their scale for distance comparisons.
 
 ## Sensor stick
 
@@ -31,7 +41,7 @@ Select a square to highlight its cell, see the springs at higher magnification a
 
 ![Eight accelerometers, their live readings and a detail view of a selected cell](docs/stick.png)
 
-The default instrument has 129 housing nodes plus 13 internal nodes per cell, or 233 moving points. Each of its two six-link springs connects an anchor to a three-node proof mass. All points integrate forces and cross separately. The housing transmits disturbances along the stick. Transverse guides constrain the internal points. The estimated signed axial acceleration is −(2πf)² times mass displacement in SI units. One g is 9.80665 m/s². Travel stops bound the reading. This is an axial model with discrete spring links, not a calibrated three-axis instrument or a detailed model of coiled wire.
+The default instrument has 129 housing nodes plus 13 internal nodes per cell, or 233 moving points. Each of its two six-link springs connects an anchor to a three-node proof mass. All points integrate forces and cross separately. Air acts on the housing. The springs and guides transmit that load to the internal masses. Transverse guides constrain the internal points. The estimated signed axial acceleration is −(2πf)² times mass displacement in SI units. One g is 9.80665 m/s². Travel stops bound the reading. The model estimates axial acceleration only.
 
 ## Earth and Moon
 
@@ -39,7 +49,7 @@ Air moves toward the entrance on Earth. A widening jet emerges on the lunar side
 
 The default is a simplified aligned example. The lunar site moves at the Moon's mean orbital speed of 1,022 m/s minus about 4.6 m/s for near-side rotation. The Earth site moves in the same direction at 465.1 m/s, giving **552.3 m/s** of relative motion before manual slide. See [NASA's Moon Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html) for the orbit, radius and rotation period, and [The Rotating Earth](https://pwg.gsfc.nasa.gov/stargaze/Srotfram1.htm) for equatorial speed.
 
-**Adjust velocities** changes the orbital direction, orbital speed and signed contributions from both sites. The solver combines the vectors in a common 2D frame and treats them as constant over the short run. These are configurable examples, not ephemerides for specific sites or dates.
+**Adjust velocities** changes the orbital direction, orbital speed and signed contributions from both sites. The solver combines the vectors in a common 2D frame and treats them as constant over the short run.
 
 ![Lunar exit with distinct Earth and Moon readouts](docs/moon.png)
 
@@ -57,11 +67,11 @@ The default is a simplified aligned example. The lunar site moves at the Moon's 
 
 The 2D solver uses millimetres and milliseconds, so one millimetre per millisecond equals one metre per second. The source and destination have separate local tangent and normal axes. The equations live in [geometry.js](src/geometry.js). The vertical axis points up until coordinates are converted to screen pixels.
 
-Only the illuminated segment can transfer a particle. The solver sweeps each particle against the solid end caps and checks its tangent position at crossing. Beyond the caps, material can miss the opening entirely. Floor launch has solid ground outside the mouth. Each particle transfers once. Bonds continue to act across the seam.
+Only the illuminated segment can transfer a particle. The solver sweeps each particle against the solid end caps and checks its tangent position at crossing. Beyond the caps, material can miss the opening entirely. Floor launch has solid ground outside the mouth. Each particle transfers once. Bonds continue to act across the seam. If a taut bond would cut through a rim, its tension follows two segments around the lip.
 
 - Square and tube particles have damped springs with adjustable plasticity. Non-neighboring regions repel on contact. A buffered spatial hash reuses nearby pairs during common translation.
 - The can is an open cross-section with a recessed lid, rolled edges, shoulders and a domed base. Stretch springs and angular hinges let the sidewalls buckle and retain creases. Gauge controls bending resistance. Colors estimate accumulated permanent deformation.
-- Sand uses frictional disk contacts. Configure slope, spacing, seed, friction, rebound and cohesion. A fixed seed gives all cases the same initial pile.
+- Sand uses frictional disk contacts. In **More settings → Sand**, choose a pile, box, disk or ring. Enable **Custom grain density** to request 12–300 grains across. The preview shows the effective count. To bound memory, the solver reduces density uniformly above 32,000 grains, or 24,000 with more than 180 frames. Spacing, seed, slope, friction, rebound and cohesion are adjustable.
 - The sensor housing has self-contact between nonadjacent stations. Internal springs use axial compression resistance and travel stops.
 
 **Approximate free flight** skips uniform approaches and advances clear trajectories under gravity. A connected body can transition to rigid motion once deformation rates are small, or after a longer transient beyond the normal run. This retains the deformed shape and bulk motion but suppresses residual vibration. The stick must first settle. Dry grains use independent trajectories and short impulse steps for possible collisions. Near the rims, plate or lunar jet, the detailed solver resumes. Turn free flight off to integrate continuously.
@@ -85,4 +95,4 @@ npm ci
 CHROME_PATH=/usr/bin/chromium npm run test:browser
 ```
 
-The physics tests cover all objects, scenarios and cases, including off-axis misses, rim impacts, folding, self-contact, lunar airflow and extended flight. Chromium checks the rendered scene, synchronized switching, playback, settings, long runs and phone layouts. The benchmark reports median computation time over three runs without rendering.
+The tests cover all objects, scenarios and cases, including off-axis misses, rim impacts, folding, self-contact, lunar airflow, sand shapes, link validation and extended flight. Chromium checks the rendered scene, stitched hoop, synchronized switching, playback, restored links, long runs and phone layouts. The benchmark reports median computation time over three runs without rendering.

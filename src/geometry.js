@@ -1,3 +1,4 @@
+import { sandLayout } from './sand.js';
 // The lab is the Earth entrance platform frame. Velocities are constant over
 // each run. All angles are measured from horizontal.
 export function geometry(p) {
@@ -18,6 +19,9 @@ export function geometry(p) {
   const half = (p.size * p.opening) / 200;
   const rim = p.size * 0.065;
   const offset = (p.size * p.offset) / 100;
+  // A mounted exit supports returning material only across its face.
+  // A horizontal lunar exit is flush with the surrounding ground.
+  const backing = p.scene === 'floor' ? 0 : p.scene === 'moon' && p.angle === 90 ? Infinity : half;
   const entry = (t) => direction * Math.max(0, height - sweep * t);
   const source = (x, z, t) => [x, entry(t) + direction * z];
   // Local camera follows the destination surface, not a sliding portal.
@@ -51,6 +55,7 @@ export function geometry(p) {
     half,
     rim,
     offset,
+    backing,
     entry,
     source,
     destination,
@@ -69,7 +74,7 @@ export function geometry(p) {
 export function plan(p) {
   const sensor = p.object === 'sensor';
   const L = p.size,
-    h = L / p.resolution;
+    h = L / (p.object === 'sand' ? sandLayout(p).across : p.resolution);
   const extra = p.scene === 'plate' ? L * 0.7 + Math.max(p.stop, sensor ? L : 0) : L * 1.525;
   const flight = (L + p.gap + extra) / p.speed;
   const air = p.scene === 'moon' ? 1 / p.air : 0;
@@ -108,6 +113,11 @@ export function plan(p) {
     duration,
     iterations,
     dt: Math.min(1 / rate, interval),
+    // Once every particle has crossed, orbital speed is a common drift.
+    // Internal forces still need the full material stability bound.
+    freeDt: sensor
+      ? 1 / rate
+      : Math.min((h * springLimit) / p.stiffness, (h * p.steps) / (travel - slip), interval),
     window,
     split,
     timeAt,

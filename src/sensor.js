@@ -154,11 +154,14 @@ export function accelerometer(p, axes, timing) {
     const baseZ = Math.min(0, axes.sweep * elapsed - axes.height);
     const stopped = elapsed > closing && elapsed - dt <= closing;
     for (let i = 0; i < n; i++) {
-      const out = passed[i];
+      const out = passed[i],
+        startZ = z[i];
       u[i] += dt * (ax[i] / mass[i] + (out ? g1 * axes.cos : 0));
       v[i] += dt * (az[i] / mass[i] + (out ? -g1 * axes.sin : g0));
 
-      if (moon) wind(i, x, z, u, v, out, air);
+      // The case intercepts the air. Applying drag to enclosed components
+      // as well would accelerate the proof mass without loading its springs.
+      if (moon && i < rail) wind(i, x, z, u, v, out, air);
       const supported = !out && (axes.sweep || moon);
       if (supported && z[i] + v[i] * dt < baseZ)
         v[i] = Math.max(elapsed > closing ? 0 : axes.sweep, v[i]);
@@ -170,10 +173,21 @@ export function accelerometer(p, axes, timing) {
         x[i] += u[i] * dt;
         z[i] += v[i] * dt;
         if (supported) z[i] = Math.max(baseZ, z[i]);
-      } else if (gate.move(i, dt, elapsed, width, 0, events, supported ? baseZ : -Infinity)) {
+      } else if (
+        gate.move(
+          i,
+          dt,
+          elapsed,
+          width,
+          i < rail ? h * 0.5 : 0,
+          events,
+          supported ? baseZ : -Infinity,
+        )
+      ) {
         total++;
         passedMass += mass[i];
       }
+      if (passed[i] && z[i] < 0 && (!out || startZ >= 0)) gate.supportExit(i, !out);
       if (stopped && !passed[i] && z[i] > 0) v[i] -= axes.sweep;
       if (
         plate &&
@@ -226,6 +240,7 @@ export function accelerometer(p, axes, timing) {
       tangent,
       hit,
       rimHits: gate.contacts,
+      faceHits: gate.faceHits,
       pairs,
       peakPairs,
       coast: cruising,

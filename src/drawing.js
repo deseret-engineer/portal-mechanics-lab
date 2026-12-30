@@ -263,6 +263,37 @@ function paintEntry(b, view, p, t, finished) {
   };
 }
 
+// The camera scale changes as the object travels. Store the air envelope
+// at a fixed resolution and stretch it once per panel, independent of zoom.
+let plume;
+function airGlow(c, half, length) {
+  const end = jetWidth(half, length);
+  const ratio = half / end;
+  if (!plume || Math.abs(plume.ratio - ratio) > 1e-6) {
+    const canvas = document.createElement('canvas');
+    const n = 192;
+    canvas.width = canvas.height = n;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const image = ctx.createImageData(n, n);
+    for (let y = 0; y < n; y++) {
+      const t = (y + 0.5) / n;
+      const width = 1 - t * (1 - ratio);
+      for (let x = 0; x < n; x++) {
+        const edge = Math.abs((2 * x + 1) / n - 1) / width;
+        const fade = Math.max(0, Math.min(1, (1 - edge) * 3));
+        const i = 4 * (x + n * y);
+        image.data[i] = 144 - 38 * t;
+        image.data[i + 1] = 202 - 11 * t;
+        image.data[i + 2] = 255;
+        image.data[i + 3] = 38 * t * fade * fade * (3 - 2 * fade);
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+    plume = { canvas, ratio };
+  }
+  c.drawImage(plume.canvas, -end, -length, end * 2, length);
+}
+
 function paintExit(b, view, p, t) {
   const { c, box, ramp, poly, rail, grid, bolt, line, arrow } = b;
   const { dest, exitBox: rect, q, compact } = view;
@@ -314,25 +345,21 @@ function paintExit(b, view, p, t) {
   if (moon && p.jet) {
     // Tracer lines sample the same expanding envelope as the air force.
     const length = 2 * q * p.size;
-    const end = jetWidth(half, length);
-    poly(
-      [
-        [-half, 0],
-        [half, 0],
-        [end, -length],
-        [-end, -length],
-      ],
-      ramp(0, 0, 0, -length, '#6abfff2c', '#8fcaff0e', '#9dd9ff00'),
-    );
-    for (let j = 0; j < 90; j++) {
-      const r = 0.96 * Math.sin(j * 47.1 + 2);
-      const f = (j * 0.618034 + (t * jetSpeed(p, 0)) / (2 * p.size)) % 1;
+    airGlow(c, half, length);
+    const count = Math.min(110, Math.max(12, Math.ceil(half * 0.84)));
+    const phase = (t * jetSpeed(p, 0)) / (2 * p.size);
+    for (let j = 0; j < count; j++) {
+      const r = 1.92 * (((j * 0.41421356 + 0.23) % 1) - 0.5);
+      const f = (j * 0.618034 + 0.085 * (1 + Math.sin(j * 19.137)) + phase) % 1;
       const d = (length * f) / (2 - f),
-        e = Math.min(length, d + Math.max(1, length * (0.059 - 0.04 * f)));
+        e = Math.min(length, d + Math.max(1, length * (0.062 - 0.046 * f)));
       const ax = r * jetWidth(half, d),
         bx = r * jetWidth(half, e);
-      line(ax, -d, bx, -e, 'rgba(143,216,255,' + 0.68 * (1 - f) + ')', compact ? 0.9 : 1.5);
+      c.globalAlpha = (1 - f) * 0.83;
+      line(ax, -d, bx, -e, '#7dcdffbd', compact ? 0.85 : 1.4);
+      b.dot(bx, -e, compact ? 0.8 : 1.1, '#d9f8ff');
     }
+    c.globalAlpha = 1;
   }
   rail(half, thick, rim, p.blue);
   if (p.slide && p.arrows)
@@ -978,13 +1005,10 @@ export function renderScene(canvas, p, runs, index, compare, selection, size) {
           ? p.cells + ' sensors'
           : (f.data.length / 4).toLocaleString('en-US') + ' particles';
       text(info, pad, H - 16, compact ? 10 : 11, isNight() ? '#adbfce' : '#435874');
-      if (!compact)
-        scaleMark(
-          view.q,
-          E.x + pad,
-          H - 19,
-          isNight() || (moon && !(p.angle === 90 && view.dest(0, 0, f.t)[1] < H - 32)),
-        );
+      if (!compact) {
+        if (moon) box(E.x + pad - 7, H - 30, 120, 22, '#061120b5', 4);
+        scaleMark(view.q, E.x + pad, H - 19, isNight() || moon);
+      }
       text(
         compact ? status : status + ' through',
         S.w - pad,

@@ -69,6 +69,8 @@ The default instrument has 129 housing nodes plus 13 internal nodes per cell, or
 
 ## Earth and Moon
 
+[Compare A and B on the Moon](https://deseret-engineer.github.io/portal-mechanics-lab/#v=1&scene=moon&angle=90&views=AB&compare=1&loop=4.8&frame=55). Use **Show** to add C or hide either case.
+
 Air moves toward the entrance on Earth. A widening jet emerges on the lunar side. It pulls nearby particles toward the local air velocity and decays over two object lengths. Set **Jet speed vs. air** to zero to isolate the entrance flow. The entrance is fixed to the Earth platform. The exit camera follows the lunar surface. **Earth–Moon motion** adds the relative surface velocity to any manual slide of the opening. Switch it off to isolate the air and gravity effects. The readouts distinguish the speed seen from Earth, the speed seen from the Moon, and motion relative to blue.
 
 The default is a simplified aligned example. The lunar site moves at the Moon's mean orbital speed of 1,022 m/s minus about 4.6 m/s for near-side rotation. The Earth site moves in the same direction at 465.1 m/s, giving **552.3 m/s** of relative motion before manual slide. See [NASA's Moon Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html) for the orbit, radius and rotation period, and [The Rotating Earth](https://pwg.gsfc.nasa.gov/stargaze/Srotfram1.htm) for equatorial speed.

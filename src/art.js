@@ -266,54 +266,97 @@ export function stick(b, p, f, right, project, k, hits, focus, compare) {
   c.restore();
 }
 let sky;
+// Draw a small orthographic Earth once. The land mask is a hand-drawn
+// outline centered on Africa and the Mediterranean.
 function planet() {
   if (sky) return sky;
   sky = document.createElement('canvas');
-  sky.width = sky.height = 216;
-  const c = sky.getContext('2d'),
-    { dot } = brush(c);
-  const glow = c.createRadialGradient(108, 108, 70, 108, 108, 108);
-  glow.addColorStop(0, '#aceaff');
-  glow.addColorStop(0.16, '#409dff69');
-  glow.addColorStop(1, '#2862ae00');
-  dot(108, 108, 108, glow);
-  const image = c.getImageData(0, 0, 216, 216);
-  for (let row = 0; row < 216; row++)
-    for (let col = 0; col < 216; col++) {
-      const x = (col - 108) / 74,
-        y = (row - 108) / 74;
+  sky.width = sky.height = 256;
+  const c = sky.getContext('2d');
+  c.translate(128, 128);
+  const halo = c.createRadialGradient(0, 0, 93, 0, 0, 128);
+  halo.addColorStop(0, '#88cdffad');
+  halo.addColorStop(0.24, '#409fff30');
+  halo.addColorStop(1, '#2550ad00');
+  c.fillStyle = halo;
+  c.fillRect(-128, -128, 256, 256);
+  const image = c.getImageData(0, 0, 256, 256);
+  c.clearRect(-128, -128, 256, 256);
+  c.fillStyle = 'white';
+  c.fill(
+    new Path2D(
+      'M-39 -37L-15 -43 -11 -36 3 -31 6 -35 27 -35 45 -3 57 -6 52 7 41 21 39 38 34 42 31 54 19 72 9 75 2 58 0 48 3 36 -8 15 -18 14 -26 18 -42 14 -51 1 -48 -12Z ' +
+        'M43 52L49 31 52 40 47 52Z M30 -36L39 -42 54 -25 71 -20 49 -5Z ' +
+        'M-34 -44L-33 -54 -24 -54 -27 -60 -14 -62 -15 -70 -7 -70 -14 -76 0 -92 6 -92 -3 -74 7 -80 12 -90 56 -77 84 -43 97 -2 91 5 81 -14 71 3 66 -18 55 -24 48 -35 31 -38 22 -45 31 -47 26 -52 11 -49 13 -41 3 -49 -2 -54 0 -43 -10 -54 -21 -52 -26 -44Z ' +
+        'M-32 -59L-31 -72 -26 -68 -24 -60Z M-49 -83L-68 -68 -64 -81 -57 -89 -33 -91Z ' +
+        'M-97 8L-90 -4 -78 5 -66 7 -61 13 -52 16 -59 36 -74 58 -83 46Z',
+    ),
+  );
+  const land = c.getImageData(0, 0, 256, 256).data;
+  // Bilinear value noise on a longitude/latitude grid compresses the
+  // cloud belts toward the limb. No frame-dependent texture sampling.
+  const random = lunarRandom(9183);
+  const field = Float32Array.from({ length: 4096 }, random);
+  function noise(x, y) {
+    const a = Math.floor(x),
+      b = Math.floor(y),
+      u = x - a,
+      v = y - b;
+    const i = a + b * 64;
+    return (
+      (1 - v) * ((1 - u) * field[i & 4095] + u * field[(i + 1) & 4095]) +
+      v * ((1 - u) * field[(i + 64) & 4095] + u * field[(i + 65) & 4095])
+    );
+  }
+  for (let j = -96; j < 96; j++) {
+    for (let i = -96; i < 96; i++) {
+      const x = i / 96,
+        y = j / 96;
       const d = 1 - x * x - y * y;
       if (d <= 0) continue;
-      const z = Math.sqrt(d),
-        u = Math.atan2(x, z),
-        v = Math.asin(y);
-      const light = Math.max(0, -0.77 * x - 0.48 * y + 0.28 * z);
-      const land =
-        Math.sin(8 * u + 2 * Math.sin(6 * v)) +
-        Math.cos(v * 10 + Math.sin(5 * u)) +
-        Math.cos(23 * v - 9 * u) * 0.47;
-      const cloud = Math.max(
-        0,
-        Math.sin(v * 42 + Math.sin(u * 6) * 3 + Math.cos(u * 13 + v * 29)) +
-          0.53 * Math.sin(u * 23 - v * 40) +
-          Math.cos(u * 12 + v * 6) -
-          0.76,
+      const z = Math.sqrt(d);
+      const u = Math.atan2(x, z) * 10,
+        v = Math.asin(y) * 14;
+      const warp = noise(u * 0.45, v * 0.35);
+      const a = u + warp * 2,
+        b = v + 4 * warp + 0.52 * noise(u * 2, v);
+      const cloud = Math.min(
+        1,
+        Math.max(
+          0,
+          (noise(a, b) +
+            0.6 * noise(a * 2, b * 3) +
+            0.38 * noise(a * 5, b * 6) +
+            random() * 0.18 -
+            1.08) *
+            1.7,
+        ),
       );
-      const color = land > 1 ? [87, 150, 130] : [29, 102, 193];
-      const index = 4 * (row * 216 + col);
-      for (let j = 0; j < 3; j++)
-        image.data[index + j] =
-          [5, 17, 39][j] +
-          Math.min(247, color[j] + cloud * 116) * Math.pow(light, 0.58) +
-          Math.pow(1 - z, 3) * [89, 163, 222][j];
-      image.data[index + 3] = 255;
+      const idx = 4 * ((j + 128) * 256 + i + 128);
+      const light = Math.max(0, -0.68 * x - 0.48 * y + 0.47 * z) ** 0.58;
+      const atmosphere = (1 - z) ** 3 * (0.2 + light);
+      const desert = Math.max(0, 1 - Math.abs(y + 0.22) * 6) * (0.65 + warp);
+      const base = land[idx + 3]
+        ? [75 + desert * 103, 117 + desert * 46, 92 + desert * 22]
+        : [10, 65 + 35 * warp, 145 + 53 * warp];
+      for (let channel = 0; channel < 3; channel++)
+        image.data[idx + channel] =
+          [5, 14, 29][channel] +
+          light * ((1 - cloud) * base[channel] + cloud * 237) +
+          atmosphere * [123, 215, 255][channel];
+      image.data[idx + 3] = 255;
     }
+  }
   c.putImageData(image, 0, 0);
   return sky;
 }
 
-// Stars, sky and distant Earth stay fixed as the camera tracks material.
-// Cache them at the canvas density, preserving the terrain's random seed.
+function lunarRandom(seed) {
+  return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+}
+
+// Cache the sky and the relief separately at backing resolution. As the
+// exit moves on screen the terrain translates with it, leaving Earth still.
 let backdrop;
 export function lunarScene(b, rect, surfaceY) {
   const { c } = b,
@@ -327,26 +370,25 @@ export function lunarScene(b, rect, surfaceY) {
     canvas.height = H;
     const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
     ctx.setTransform(W / w, 0, 0, H / h, 0, 0);
-    const seed = paintSky(brush(ctx), { x: 0, y: 0, w, h });
-    backdrop = {
-      buffer: ctx.getImageData(0, 0, W, H),
-      W,
-      H,
-      w,
-      h,
-      seed,
-      ctx,
-      terrainY: null,
-      candidate: null,
-    };
+    paintSky(brush(ctx), w, h);
+    backdrop = { buffer: ctx.getImageData(0, 0, W, H), W, H, w, h, ctx };
   }
-  // Cache the terrain only when the camera has stopped moving. An
-  // uninterrupted pan still incurs just the normal one-pass terrain draw.
   const level = surfaceY - y;
+  const ridge = h * 0.22;
+  if (surfaceY && !backdrop.ground) {
+    const ground = document.createElement('canvas');
+    ground.width = W;
+    ground.height = Math.ceil(((h + ridge) * H) / h);
+    const ctx = ground.getContext('2d', { willReadFrequently: true });
+    ctx.setTransform(W / w, 0, 0, H / h, 0, (ridge * H) / h);
+    paintTerrain(brush(ctx), w, h);
+    backdrop.ground = ground;
+  }
+  // When the ground stops moving, one precomposited copy covers both layers.
   if (surfaceY && W * H <= 3000000 && backdrop.terrainY !== level && backdrop.candidate === level) {
-    const { ctx, seed } = backdrop;
+    const { ctx, ground } = backdrop;
     ctx.putImageData(backdrop.buffer, 0, 0);
-    paintTerrain(brush(ctx), { x: 0, y: 0, w, h }, level, seed);
+    ctx.drawImage(ground, 0, level - ridge, w, h + ridge);
     backdrop.terrain = ctx.getImageData(0, 0, W, H);
     backdrop.terrainY = level;
   }
@@ -365,53 +407,123 @@ export function lunarScene(b, rect, surfaceY) {
     Math.round((x + w) * m.a + m.e) - X,
     Math.round((y + h) * m.d + m.f) - Y,
   );
-  if (surfaceY && !cached) paintTerrain(b, rect, surfaceY, backdrop.seed);
+  if (surfaceY && !cached) c.drawImage(backdrop.ground, x, surfaceY - ridge, w, h + ridge);
 }
-function paintSky(b, rect) {
-  const { c, box, line, dot, ramp } = b,
-    { x, y, w, h } = rect;
-  box(x, y, w, h, ramp(0, y, 0, y + h, '#061123', '#10233b', '#254061'));
-  let seed = 381;
-  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  for (let i = 0; i < (w * h) / 1050; i++) {
-    const cx = x + w * rand(),
-      cy = y + rand() * h,
-      r = 0.24 + rand() ** 4 * 1.05;
-    dot(cx, cy, r, '#d1ecffbc');
-    if (r > 1.15) {
-      line(cx - 3, cy, cx + 3, cy, '#afd8ff8f', 0.65);
-      line(cx, cy - 3, cx, cy + 3, '#afd8ff8f', 0.65);
+
+function paintSky(b, w, h) {
+  const { c, box, line, dot, ramp } = b;
+  box(0, 0, w, h, ramp(0, 0, 0, h, '#030810', '#091425', '#192f4a'));
+  const rand = lunarRandom(381);
+  for (let i = 0; i < (w * h) / 480; i++) {
+    const cx = w * rand(),
+      cy = h * rand(),
+      r = 0.27 + rand() ** 7 * 0.87;
+    dot(cx, cy, r, rand() < 0.15 ? '#ffe7c0ab' : '#d3e5ffae');
+    if (r > 1.04) {
+      line(cx - 2, cy, cx + 2, cy, '#afd8ff72', 0.55);
+      line(cx, cy - 2, cx, cy + 2, '#afd8ff72', 0.55);
     }
   }
-  const d = Math.min(w * 0.27, h * 0.29, 144);
-  c.drawImage(planet(), x + w - d * 1.13, y + Math.min(44, h * 0.15), d, d);
-  return seed;
+  const d = Math.min(w * 0.3, h * 0.33, 160);
+  c.drawImage(planet(), w - d * 1.12, h * 0.11, d, d);
 }
-function paintTerrain(b, rect, surfaceY, seed) {
-  const { c, line, poly } = b,
-    { x, y, w, h } = rect;
-  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+
+function paintTerrain(b, w, h) {
+  const { c, box, poly, ramp } = b,
+    rand = lunarRandom(1979);
+  const size = Math.min(w, h * 1.35);
+  // Ridges face a low sun from the left. Keep the central valley low,
+  // away from the material and the blue portal.
   for (let row = 0; row < 3; row++) {
-    const points = [
-      [x, y + h],
-      [x, surfaceY],
-    ];
-    for (let j = 0; j <= 48; j++) {
-      const mountain =
-        (0.45 + 0.38 * Math.cos(j * 0.4 + row) + 0.22 * rand()) * Math.abs(j / 24 - 1);
-      points.push([x + (j * w) / 48, surfaceY + row * 5 - mountain * h * (0.16 - row * 0.048)]);
+    const base = h * (row * 0.027 - 0.054);
+    const count = Math.ceil(w / 2.5);
+    const paint = [
+      ['#5f6c7d', '#2f3b4e'],
+      ['#7d8998', '#485568'],
+      ['#a4a9b2', '#707b8d'],
+    ][row];
+    const ridge = [];
+    for (let j = 0; j <= count; j++) {
+      const t = j / count,
+        x = t * w;
+      const peak =
+        0.65 + 0.23 * Math.cos(18 * t + row * 4) + 0.08 * Math.sin(t * 42 - row) + rand() * 0.115;
+      const y = base - (0.1 - 0.028 * row) * size * peak * (0.09 + Math.abs(2 * t - 1));
+      ridge.push([x, y]);
     }
-    points.push([x + w, y + h]);
-    poly(points, ['#405671', '#667b93', '#93a2b4'][row]);
+    const end = h * 0.05;
+    poly([[0, end], ...ridge, [w, end]], ramp(0, base - h * 0.035, 0, end, paint[1], paint[0]));
+    for (let j = 1; j <= count; j++) {
+      const [x, y] = ridge[j],
+        [left, top] = ridge[j - 1];
+      const slope =
+        (ridge[Math.max(0, j - 5)][1] - ridge[Math.min(count, j + 4)][1]) / ((9 * w) / count);
+      const toe = x - (end - y) * (0.58 + 0.3 * Math.cos((j / count) * 27));
+      c.globalAlpha = Math.min(0.95, Math.max(0.02, 0.28 + slope * 1.3 + rand() * 0.19));
+      poly(
+        [
+          [left - 0.4, top],
+          [x + 0.4, y],
+          [toe + 1, end],
+          [toe - 2.5, end],
+        ],
+        paint[0],
+      );
+    }
+    c.globalAlpha = 1;
   }
-  for (let i = 0; i < w * 0.42; i++) {
-    const px = x + w * rand(),
-      py = surfaceY + 14 + rand() * (y + h - surfaceY),
-      r = 0.55 + rand() ** 5 * w * 0.024;
-    c.fillStyle = '#34475986';
+  box(0, 0, w, h, ramp(0, 0, 0, h * 0.4, '#a4aab5', '#838b99', '#5f6b7e'));
+  for (let j = 0; j < w * h * 0.07; j++) {
+    const x = rand() * w,
+      y = rand() ** 1.5 * h;
+    box(x, y, 0.5 + rand() * 1.4, 0.55, rand() < 0.5 ? '#18263832' : '#ffffff3d');
+  }
+  function oval(x, y, r, k, color) {
+    c.fillStyle = color;
     c.beginPath();
-    c.ellipse(px, py, r, r * 0.23, 0, 0, Math.PI * 2);
+    c.ellipse(x, y, r, r * k, 0, 0, 2 * Math.PI);
     c.fill();
-    line(px - r * 0.7, py + r * 0.25, px + r * 0.7, py + r * 0.25, '#d5e3f7ac', 0.7);
+  }
+  // Each impact has a sunlit lip, a hollow and a bright far wall.
+  for (let j = 0; j < w * 0.13; j++) {
+    const x = j === 0 ? w * 0.82 : rand() * w,
+      y = j === 0 ? h * 0.117 : h * (0.04 + rand() ** 1.6 * 0.92);
+    const r =
+      j === 0 ? size * 0.064 : size * (0.009 + rand() ** 3 * 0.09) * Math.min(1, (y / h) * 4);
+    oval(x, y, r * 1.18, 0.24, '#d7e0ef57');
+    oval(x, y - 0.06 * r, r, 0.24, ramp(x - r, y, x + r, y, '#263146', '#495568', '#aeb7c5'));
+    oval(x - 0.06 * r, y + 0.16 * r, r * 0.94, 0.12, '#8993a5');
+  }
+  for (let j = 0; j < w * 0.45; j++) {
+    const x = rand() * w,
+      y = rand() ** 2 * h,
+      r = size * (0.001 + 0.022 * rand() ** 6) * Math.min(1, 0.2 + (4 * y) / h);
+    poly(
+      [
+        [x - r, y],
+        [x + r * 3.4, y + r * 0.22],
+        [x + r * 0.5, y - r * 0.32],
+      ],
+      '#202d40a6',
+    );
+    poly(
+      [
+        [x - r, y],
+        [x - r * 0.58, y - r * 0.83],
+        [x + r * 0.43, y - r],
+        [x + r, y],
+        [x + 0.15 * r, y + 0.15 * r],
+      ],
+      '#2f3848',
+    );
+    poly(
+      [
+        [x - r, y],
+        [x - r * 0.58, y - r * 0.83],
+        [x + r * 0.43, y - r],
+        [x, y - 0.48 * r],
+      ],
+      '#c6ccd4',
+    );
   }
 }

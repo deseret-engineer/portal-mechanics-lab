@@ -1,10 +1,14 @@
 # Portal Mechanics Lab
 
-**[Run the simulator](https://deseret-engineer.github.io/portal-mechanics-lab/)** · [Download the standalone HTML](https://github.com/deseret-engineer/portal-mechanics-lab/raw/refs/heads/main/index.html)
+**[Compare A and B side by side](https://deseret-engineer.github.io/portal-mechanics-lab/#v=1&scene=press&views=AB&compare=1&loop=4.8)** · [Open the full simulator](https://deseret-engineer.github.io/portal-mechanics-lab/) · [Download the standalone HTML](https://github.com/deseret-engineer/portal-mechanics-lab/raw/refs/heads/main/index.html)
 
-Does a moving portal launch a stationary object? Test three velocity rules in a 2D particle simulation. The standalone file runs offline with no server or runtime dependencies.
+## The moving portal paradox — A or B?
 
-![Moving press with a partially transferred solid square, speed graph and experiment controls](docs/preview.png)
+In the **Portal Paradox meme**, a piston lowers an orange portal over a stationary cube. Does the cube **plop out of the blue portal (A)** or **shoot out at the speed of the piston (B)**?
+
+This interactive 2D physics simulator models the cube as a square of particles. Run both predictions side by side, slow down the crossing and track individual particles. **Case C** adds a third rule for a moving exit. The standalone file runs offline.
+
+![The Portal Paradox meme in motion, with cases A and B side by side and a graph of their exit speeds](docs/preview.png)
 
 ## Try it
 

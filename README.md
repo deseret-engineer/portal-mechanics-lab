@@ -104,3 +104,23 @@ CHROME_PATH=/usr/bin/chromium npm run test:browser
 ```
 
 The tests cover all objects, scenarios and cases, including off-axis misses, rim impacts, folding, self-contact, lunar airflow, sand shapes, link validation and extended flight. Chromium checks the rendered scene, stitched hoop, synchronized switching, playback, restored links, long runs and phone layouts. The benchmark reports median computation time over three runs without rendering.
+
+### Performance and precision
+
+[Benchmark results and accuracy checks](docs/performance.md)
+
+The standalone page embeds a double-precision WebAssembly SIMD module for square and tube forces, self-contact and particle motion. Sand uses the motion kernel and a compact contact grid. Can shells and accelerometers keep their specialized JavaScript solvers. If WebAssembly is unavailable the worker falls back to JavaScript. Completed runs can be reused in the current tab within a memory budget. Paused scenes stop requesting frames once the data and display are up to date.
+
+With approximate free flight enabled, unobstructed floor launches and uniform air approaches now solve for the first crossing time under gravity or linear drag. The floor and Moon tests check the distance and incoming speed against the analytic solutions at 40, 153 and 300 frames. Zero-gravity, unobstructed case B translation without a plate, airflow or cohesion uses the exact trajectory of each particle. Contacts and internal deformation still use discrete time steps.
+
+Dense particle views reuse coverage masks at eight subpixel positions per axis. Only the drawing is quantized. Picking, trajectories and readouts use the original frame data.
+
+Run the browser benchmark from the repository root. It times a fresh page through worker completion, then draws every frame once with canvas readback and no playback delay. Each scene runs three times at 1340 × 1000 with the default 80 × 80 grid and 153 frames. The comparison includes all three rules and Stitched view. Use the same browser and hardware for both builds.
+
+```sh
+git show cf30027:index.html > /tmp/portal-baseline.html
+node tools/browser-benchmark.js /tmp/portal-baseline.html 3
+node tools/browser-benchmark.js index.html 3
+```
+
+The generated module is checked in. After changing `src/lattice.c`, use Zig 0.14.1 on PATH or set `ZIG` to the compiler executable, then run `node tools/build-kernel.js` and `npm run build`. The page build checks the C source hash to catch a stale module.

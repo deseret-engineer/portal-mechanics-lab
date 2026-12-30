@@ -41,11 +41,12 @@ export const traces = {
     'Distance of the orange mass from the center mark along its housing.',
   ],
 };
+const oneDecimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
 export function numberValue(x) {
   if (Math.abs(x) < 0.05) return '0';
   if (Math.abs(x) >= 1e6) return (x / 1e6).toFixed(2) + 'M';
   if (Math.abs(x) >= 1e4) return +(x / 1e3).toFixed(1) + 'k';
-  return x.toLocaleString('en-US', { maximumFractionDigits: 1 });
+  return oneDecimal.format(x);
 }
 export function measure(f, key, cell = 0) {
   if (key === 'reading') return f.readings[cell] / 9.80665;

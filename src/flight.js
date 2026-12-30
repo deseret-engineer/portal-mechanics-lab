@@ -155,7 +155,7 @@ export function scheduler(timing, n, step, skip, limit = () => timing.dt) {
     let coast = false;
     while (target - time > 1e-10) {
       const remaining = target - time;
-      const interval = skip(time, remaining);
+      const interval = skip(time, remaining, events);
       if (interval) {
         if (interval === true || interval === remaining) {
           time = target;

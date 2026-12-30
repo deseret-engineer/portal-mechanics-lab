@@ -21,15 +21,20 @@ export function contacts(p, body, h, k, c) {
   const pad = (lattice ? 0.7 : sand ? 0.59 : 0.42) * h,
     cell = range + pad,
     inv = 1 / cell;
-  const size = 2 ** Math.ceil(Math.log2(Math.max(lattice ? 1024 : 256, n * 4))),
+  // Grain settings cap the count at 32,000. Keep the wider fallback
+  // for other materials and externally constructed particle arrays.
+  const compact = sand && n <= 32767;
+  const Links = compact ? Int16Array : Int32Array;
+  const Indices = compact ? Uint16Array : Uint32Array;
+  const size = 2 ** Math.ceil(Math.log2(Math.max(lattice || sand ? 1024 : 256, n * 4))),
     mask = size - 1;
-  const head = new Int32Array(size),
-    stamp = lattice ? null : head.slice(),
+  const head = new Links(size),
+    stamp = lattice || sand ? null : head.slice(),
     occupied = lattice ? new Int32Array(n) : null,
-    next = new Int32Array(n);
+    next = new Links(n);
   const refX = x.slice(),
     refZ = z.slice();
-  let pairs = new Uint32Array(12 * n),
+  let pairs = new Indices(12 * n),
     used = 0,
     epoch = 0;
   const mu = sand ? p.friction : 0.26,
@@ -40,7 +45,7 @@ export function contacts(p, body, h, k, c) {
   let count = 0;
   function add(i, j) {
     if (used === pairs.length) {
-      const more = new Uint32Array(used * 2);
+      const more = new Indices(used * 2);
       more.set(pairs);
       pairs = more;
     }
@@ -85,11 +90,51 @@ export function contacts(p, body, h, k, c) {
       }
     }
   }
+  // The impulse solver depends on insertion order. Visit the nine bins
+  // in the original x-major order and walk each list newest first. A
+  // branch-free write to the next free slot keeps only in-range pairs.
+  function gather(list, out, i, X, Z, first) {
+    for (let j = first; j !== -1; j = next[j]) {
+      const dx = x[j] - X,
+        dz = z[j] - Z;
+      list[out] = i;
+      list[out + 1] = j;
+      out += 2 * Number(dx * dx + dz * dz < cell * cell);
+    }
+    return out;
+  }
+  function buildGrains() {
+    head.fill(-1);
+    refX.set(x);
+    refZ.set(z);
+    let list = pairs,
+      out = 0;
+    for (let i = 0; i < n; i++) {
+      const X = x[i],
+        Z = z[i];
+      const key = (Math.floor(X * inv) * stride + Math.floor(Z * inv)) & mask;
+      // Each earlier grain can occur at most once among the nine bins.
+      if (out + 2 * i > list.length) {
+        const more = new Indices(list.length * 2);
+        more.set(list);
+        list = more;
+      }
+      for (let col = key - stride; col <= key + stride; col += stride) {
+        out = gather(list, out, i, X, Z, head[(col - 1) & mask]);
+        out = gather(list, out, i, X, Z, head[col & mask]);
+        out = gather(list, out, i, X, Z, head[(col + 1) & mask]);
+      }
+      next[i] = head[key];
+      head[key] = i;
+    }
+    pairs = list;
+    used = out;
+  }
   function build() {
     used = 0;
     epoch++;
     if (lattice) return buildLattice();
-    // Retain insertion order for the sequential sand impulse solver.
+    if (sand) return buildGrains();
     for (let i = 0; i < n; i++) {
       const X = x[i],
         Z = z[i],
@@ -103,7 +148,7 @@ export function contacts(p, body, h, k, c) {
           const bin = (key + a + b) & mask;
           if (stamp[bin] !== epoch) continue;
           for (let j = head[bin]; j !== -1; j = next[j]) {
-            if (!sand && i - j <= 1) continue;
+            if (i - j <= 1) continue;
             const dx = x[j] - X,
               dz = z[j] - Z;
             if (dx * dx + dz * dz >= cell * cell) continue;
@@ -115,6 +160,7 @@ export function contacts(p, body, h, k, c) {
       stamp[key] = epoch;
     }
   }
+  let motion = 0;
   // Every relative displacement lies within the diagonal of this bounding
   // box. Its size does not depend on a single fast-moving reference particle.
   function changed() {
@@ -133,14 +179,51 @@ export function contacts(p, body, h, k, c) {
         depth = maxZ - minZ;
       if (w * w + depth * depth >= pad * pad) return true;
     }
+    if (sand) motion = (maxX - minX) ** 2 + (maxZ - minZ) ** 2;
     return false;
   }
-  function apply(u, v, fx, fz, passed, impulse = false) {
-    if (!epoch || changed()) build();
-    count = 0;
+  // A loose pile often translates almost uniformly. After the same
+  // neighbor list survives several steps, filter it once for a smaller
+  // displacement buffer. Keep the full list for sequential impulses,
+  // since each impulse can move grains during the contact pass.
+  let age = 0,
+    shortlist = null,
+    active = 0,
+    cutoff = 0;
+  function narrow() {
+    if (!shortlist || shortlist.length < used) shortlist = new Indices(used);
+    active = 0;
+    const extra = Math.sqrt(motion) + h * 0.001;
+    const limit = range + extra + h * 1e-8;
+    cutoff = extra * extra;
     for (let a = 0; a < used; a += 2) {
       const i = pairs[a],
         j = pairs[a + 1];
+      const dx = refX[i] - refX[j],
+        dz = refZ[i] - refZ[j];
+      if (dx * dx + dz * dz < limit * limit) {
+        shortlist[active++] = i;
+        shortlist[active++] = j;
+      }
+    }
+  }
+  function apply(u, v, fx, fz, passed, impulse = false) {
+    if (!epoch || changed()) {
+      build();
+      age = 0;
+      cutoff = 0;
+    }
+    let source = pairs,
+      end = used;
+    if (sand && ++age > 16 && !impulse && !sticky && motion < h * h * 0.0025) {
+      if (motion >= cutoff) narrow();
+      source = shortlist;
+      end = active;
+    }
+    count = 0;
+    for (let a = 0; a < end; a += 2) {
+      const i = source[a],
+        j = source[a + 1];
       let dx = x[j] - x[i],
         dz = z[j] - z[i];
       const squared = dx * dx + dz * dz;
@@ -182,7 +265,7 @@ export function contacts(p, body, h, k, c) {
         continue;
       }
       const compression = Math.max(0, k * (gap - d) - damping * rate);
-      const attraction = strength * Math.min(1, (range - d) / (0.16 * h));
+      const attraction = sticky ? strength * Math.min(1, (range - d) / (0.16 * h)) : 0;
       const pressure = compression - attraction;
       const limit = mu * (compression + attraction);
       const shear = Math.max(-limit, Math.min(limit, c * (dv * dx - du * dz)));

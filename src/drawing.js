@@ -20,8 +20,9 @@ export function surface(canvas) {
     canvas.height = Math.round(h * density);
   }
   const ctx = canvas.getContext('2d');
+  // PaintEntry and paintExit cover an entire single-view canvas.
   ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
-  ctx.clearRect(0, 0, w, h);
+  if (canvas.id !== 'scene') ctx.clearRect(0, 0, w, h);
   return { ctx, w, h };
 }
 
@@ -37,7 +38,7 @@ function paintEntry(b, view, p, t, finished) {
     moon = p.scene === 'moon';
   b.clip(rect);
   if (p.grid) grid(rect, compact ? 18 : 24);
-  else box(rect.x, rect.y, rect.w, rect.h, isNight() ? '#11171e' : '#f7f9fb');
+  else box(rect.x - 1, rect.y - 1, rect.w + 2, rect.h + 2, isNight() ? '#11171e' : '#f7f9fb');
   const plinth = (py, half = Math.max(geometry(p).half * k, L * 0.58)) => {
     const H = rect.y + rect.h - py;
     if (H <= 0) return;
@@ -206,7 +207,7 @@ function paintExit(b, view, p, t) {
   b.clip(rect);
   if (moon) lunarScene(b, rect, p.angle === 90 && !view.distance ? y + 2 : 0);
   else if (p.grid) grid(rect, compact ? 18 : 24);
-  else box(rect.x, rect.y, rect.w, rect.h, isNight() ? '#11171e' : '#f7f9fb');
+  else box(rect.x - 1, rect.y - 1, rect.w + 2, rect.h + 2, isNight() ? '#11171e' : '#f7f9fb');
   if (!moon && !p.slide && p.scene !== 'floor' && p.angle > 8 && p.angle < 85) {
     const left = x - half * Math.cos(rot),
       right = x + half * Math.cos(rot);
@@ -344,6 +345,254 @@ function canInterior(b, f, right, project, dark) {
   c.fill();
 }
 
+// Reuse subpixel coverage masks at the canvas backing resolution. Small
+// particles otherwise spend most of the frame tessellating overlapping arcs.
+const stamps = new Map();
+const phases = 8;
+const littleEndian = new Uint8Array(Uint32Array.of(1).buffer)[0] === 1;
+function stampFor(radius, halo, shine, square) {
+  const r = Math.round(radius * 32) / 32;
+  const key = r * 256 + halo * 4 + shine * 2 + Number(square);
+  let entry = stamps.get(key);
+  if (entry) return entry;
+  // A mask stores offsets, particle opacity, optional underlayer and
+  // highlight for each touched pixel at one of 8 × 8 center offsets.
+  const masks = [];
+  const pad = Math.ceil(r * (halo ? 1.32 : 1) + 1);
+  for (let j = 0; j < phases; j++)
+    for (let i = 0; i < phases; i++) {
+      const points = [];
+      for (let y = -pad; y <= pad; y++)
+        for (let x = -pad; x <= pad; x++) {
+          const dx = x + 0.5 - i / phases,
+            dy = y + 0.5 - j / phases;
+          const d = Math.sqrt(dx * dx + dy * dy);
+          let alpha = Math.max(0, Math.min(1, r + 0.5 - d));
+          if (square) {
+            const l = (r * Math.sqrt(Math.PI)) / 2;
+            alpha =
+              Math.max(0, Math.min(1, 2 * l, l + 0.5 - Math.abs(dx))) *
+              Math.max(0, Math.min(1, 2 * l, l + 0.5 - Math.abs(dy)));
+          } else if (r < 1) {
+            let count = 0;
+            for (let u = -0.4375; u < 0.5; u += 0.125)
+              for (let v = -0.4375; v < 0.5; v += 0.125)
+                if ((dx + u) ** 2 + (dy + v) ** 2 < r * r) count++;
+            alpha = count / 64;
+          }
+          const rim = halo ? Math.max(0, Math.min(1, r * 1.32 + 0.5 - d)) : 0;
+          if (!alpha && !rim) continue;
+          const light = shine
+            ? Math.max(0, Math.min(1, r * 0.38 + 0.5 - Math.sqrt(dx * dx + (dy + r * 0.37) ** 2)))
+            : 0;
+          points.push(x, y, Math.round(alpha * 255), Math.round(rim * 255), Math.round(light * 80));
+        }
+      masks.push(Int16Array.from(points));
+    }
+  entry = { masks, pad };
+  if (stamps.size >= 24) stamps.delete(stamps.keys().next().value);
+  stamps.set(key, entry);
+  return entry;
+}
+// Grow the scratch layer as needed and only upload the occupied crop.
+let pixels;
+function rasterLayer(w, h) {
+  if (!pixels) {
+    const canvas = document.createElement('canvas');
+    pixels = { canvas, ctx: canvas.getContext('2d', { willReadFrequently: true }) };
+  }
+  const { canvas, ctx } = pixels;
+  if (!pixels.image || w > canvas.width || h > canvas.height) {
+    canvas.width = Math.max(canvas.width, Math.ceil(w / 64) * 64);
+    canvas.height = Math.max(canvas.height, Math.ceil(h / 64) * 64);
+    pixels.image = ctx.createImageData(canvas.width, canvas.height);
+    pixels.halo = new Uint8ClampedArray(canvas.width * canvas.height);
+    pixels.clear = new Uint32Array(pixels.image.data.buffer);
+  }
+
+  return pixels;
+}
+const rgbCache = new Map();
+function components(css) {
+  if (rgbCache.has(css)) return rgbCache.get(css);
+  const triple = css.startsWith('#')
+    ? [1, 3, 5].map((i) => parseInt(css.slice(i, i + 2), 16))
+    : css.match(/\d+/g).map(Number);
+  if (rgbCache.size >= 512) rgbCache.clear();
+  rgbCache.set(css, triple);
+  return triple;
+}
+// Flatten each stamp into offsets for this image's row stride. The
+// halo and highlight share the high bytes of each opacity word.
+function indexedMasks(stamp, stride) {
+  if (stamp.stride === stride) return stamp.indexed;
+  stamp.stride = stride;
+  stamp.indexed = stamp.masks.map((mask) => {
+    const entries = new Int32Array(2 * (mask.length / 5));
+    for (let a = 0, i = 0; a < mask.length; a += 5) {
+      entries[i++] = mask[a] + mask[a + 1] * stride;
+      entries[i++] = mask[a + 2] | (mask[a + 3] << 8) | (mask[a + 4] << 16);
+    }
+    return entries;
+  });
+  return stamp.indexed;
+}
+let points = new Int32Array(0);
+function rasterParticles(
+  c,
+  p,
+  f,
+  project,
+  rect,
+  right,
+  r,
+  dark,
+  colors,
+  grain,
+  hits,
+  selection,
+  matrix,
+) {
+  // All three cameras project affinely. Include the real canvas transform
+  // (pixel density and the origin of this comparison panel) in the crop.
+  const { a: sx, d: sy, e: tx, f: ty } = matrix;
+  const sand = p.object === 'sand',
+    halo = !sand && p.radius > 77;
+  const stamp = stampFor(r * sx, halo, r > 1.85, sand && r < 0.52);
+  const { pad } = stamp;
+  const { data: d, t } = f;
+  const [ox, oy] = project(0, 0, t),
+    [ex, ey] = project(p.size, 0, t),
+    [nx, ny] = project(0, p.size, t);
+  const ax = (ex - ox) / p.size,
+    ay = (ey - oy) / p.size,
+    bx = (nx - ox) / p.size,
+    by = (ny - oy) / p.size;
+  if (points.length < d.length * 0.75) points = new Int32Array(d.length * 0.75);
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity,
+    size = 0,
+    marker = null;
+  for (let i = 0; i < d.length; i += 4) {
+    if (right !== null && !!d[i + 3] !== right) continue;
+    const x = ox + d[i] * ax + d[i + 1] * bx,
+      y = oy + d[i] * ay + d[i + 1] * by;
+    if (x < rect.x - r || x > rect.x + rect.w + r || y < rect.y - r || y > rect.y + rect.h + r)
+      continue;
+    if (hits) hits.push(x, y, i / 4);
+    if (i / 4 === selection) marker = [x, y];
+    const px = Math.round((x * sx + tx) * phases),
+      py = Math.round((y * sy + ty) * phases);
+    x0 = Math.min(x0, px);
+    x1 = Math.max(x1, px);
+    y0 = Math.min(y0, py);
+    y1 = Math.max(y1, py);
+    points[size++] = px;
+    points[size++] = py;
+    points[size++] = i;
+  }
+  if (!size) return marker;
+  x0 = Math.floor(x0 / phases) - pad;
+  y0 = Math.floor(y0 / phases) - pad;
+  const w = Math.floor(x1 / phases) + pad + 1 - x0,
+    h = Math.floor(y1 / phases) + pad + 1 - y0;
+  const layer = rasterLayer(w, h);
+  const { image, halo: rim, clear, canvas, ctx } = layer;
+  const stride = image.width,
+    rgba = image.data;
+  const masks = indexedMasks(stamp, stride);
+  clear.fill(0, 0, h * stride);
+  if (halo) rim.fill(0, 0, h * stride);
+  const palette = (sand ? grain : colors).map(components);
+  if (!sand && dark && !isNight()) palette[0] = palette[1] = components('#c7e2ff');
+  for (let j = 0; j < size; j += 3) {
+    const px = points[j],
+      py = points[j + 1],
+      i = points[j + 2];
+    const base = (Math.floor(py / phases) - y0) * stride + Math.floor(px / phases) - x0;
+    const mask = masks[(py & (phases - 1)) * phases + (px & (phases - 1))];
+    const level = sand
+      ? ((i * 7919) ^ (i >> 4)) % grain.length
+      : p.heat
+        ? Math.min(80, Math.round((d[i + 2] * 8000) / p.scale))
+        : 0;
+    const tint = palette[level];
+    // Pack flat colors directly. Preserve the channel-wise fallback for
+    // highlights, overlapping tints, and big-endian systems.
+    const packed = tint[0] | (tint[1] << 8) | (tint[2] << 16);
+    for (let a = 0; a < mask.length; a += 2) {
+      const index = base + mask[a],
+        coverage = mask[a + 1];
+      if (halo) rim[index] += (coverage >> 8) & 255;
+      const alpha = coverage & 255;
+      if (!alpha) continue;
+      const q = index * 4;
+      const light = coverage >> 16;
+      if (!light && littleEndian) {
+        if (alpha === 255 || !clear[index]) {
+          clear[index] = packed | (alpha << 24);
+          continue;
+        }
+        if (!sand && (clear[index] & 0xffffff) === packed) {
+          rgba[q + 3] += alpha;
+          continue;
+        }
+      }
+      let R = tint[0],
+        G = tint[1],
+        B = tint[2];
+      if (light) {
+        R += light * (1 - R / 255);
+        G += light * (1 - G / 255);
+        B += light * (1 - B / 255);
+      }
+      if (alpha === 255 || !rgba[q + 3]) {
+        rgba[q] = R;
+        rgba[q + 1] = G;
+        rgba[q + 2] = B;
+        rgba[q + 3] = alpha;
+      } else {
+        // The footprints of touching neighbours fill complementary
+        // subpixel areas. Add their coverage, stopping at full opacity.
+        const A = sand
+            ? alpha + rgba[q + 3] * (1 - alpha / 255)
+            : Math.min(255, alpha + rgba[q + 3]),
+          weight = alpha / A;
+        rgba[q] += weight * (R - rgba[q]);
+        rgba[q + 1] += weight * (G - rgba[q + 1]);
+        rgba[q + 2] += weight * (B - rgba[q + 2]);
+        rgba[q + 3] = A;
+      }
+    }
+  }
+  if (halo) {
+    const R = dark ? 166 : 36,
+      G = dark ? 204 : 56,
+      B = dark ? 235 : 78;
+    const opacity = (dark ? 175 : 114) / 255;
+    for (let y = 0; y < h; y++)
+      for (let j = y * stride, limit = j + w; j < limit; j++) {
+        const q = j * 4;
+        if (!rim[j] || rgba[q + 3] === 255) continue;
+        const alpha = opacity * rim[j] * (1 - rgba[q + 3] / 255),
+          A = alpha + rgba[q + 3],
+          weight = alpha / A;
+        rgba[q] += weight * (R - rgba[q]);
+        rgba[q + 1] += weight * (G - rgba[q + 1]);
+        rgba[q + 2] += weight * (B - rgba[q + 2]);
+        rgba[q + 3] = A;
+      }
+  }
+  ctx.putImageData(image, 0, 0, 0, 0, w, h);
+  c.save();
+  c.resetTransform();
+  c.drawImage(canvas, 0, 0, w, h, x0, y0, w, h);
+  c.restore();
+  return marker;
+}
+
 // A null side draws every node in the shared, unfolded coordinate system.
 export function material(b, view, p, f, right, colors, hits, selection) {
   const { c, line } = b;
@@ -403,56 +652,81 @@ export function material(b, view, p, f, right, colors, hits, selection) {
         );
       }
   }
-  const buckets = [];
   let marker = null;
-  for (let i = 0; i < f.data.length; i += 4) {
-    if (right !== null && !!f.data[i + 3] !== right) continue;
-    const [x, y] = project(f.data[i], f.data[i + 1], f.t);
-    if (x < rect.x - r || x > rect.x + rect.w + r || y < rect.y - r || y > rect.y + rect.h + r)
-      continue;
-    const level = sand
-      ? ((i * 7919) ^ (i >> 4)) % grain.length
-      : p.heat
-        ? Math.min(80, Math.round((f.data[i + 2] * 8000) / p.scale))
-        : 0;
-    (buckets[level] ??= []).push(x, y);
-    if (hits) hits.push(x, y, i / 4);
-    if (i / 4 === selection) marker = [x, y];
-  }
-  function disks(list, size, offset = 0) {
-    // For grains smaller than a pixel, a coverage-matched square avoids
-    // tessellating tens of thousands of almost invisible circles.
-    if (sand && size < 0.52) {
-      const side = size * 1.772454;
-      for (let j = 0; j < list.length; j += 2)
-        c.fillRect(list[j] - side / 2, list[j + 1] - side / 2, side, side);
-      return;
+  const matrix = c.getTransform();
+  if (
+    p.object !== 'can' &&
+    f.data.length >= 4096 &&
+    r * matrix.a <= 9 &&
+    rect.w * matrix.a < 4096 &&
+    rect.h * matrix.d < 2048
+  ) {
+    marker = rasterParticles(
+      c,
+      p,
+      f,
+      project,
+      rect,
+      right,
+      r,
+      dark,
+      colors,
+      grain,
+      hits,
+      selection,
+      matrix,
+    );
+  } else {
+    const buckets = [];
+    for (let i = 0; i < f.data.length; i += 4) {
+      if (right !== null && !!f.data[i + 3] !== right) continue;
+      const [x, y] = project(f.data[i], f.data[i + 1], f.t);
+      if (x < rect.x - r || x > rect.x + rect.w + r || y < rect.y - r || y > rect.y + rect.h + r)
+        continue;
+      const level = sand
+        ? ((i * 7919) ^ (i >> 4)) % grain.length
+        : p.heat
+          ? Math.min(80, Math.round((f.data[i + 2] * 8000) / p.scale))
+          : 0;
+      (buckets[level] ??= []).push(x, y);
+      if (hits) hits.push(x, y, i / 4);
+      if (i / 4 === selection) marker = [x, y];
     }
-    c.beginPath();
-    for (let j = 0; j < list.length; j += 2) {
-      c.moveTo(list[j] + size, list[j + 1] + offset);
-      c.arc(list[j], list[j + 1] + offset, size, 0, Math.PI * 2);
-    }
-    c.fill();
-  }
-  // A low-opacity underlayer keeps the silhouette continuous when zoomed out.
-  if (p.object !== 'can' && !sand && p.radius > 77) {
-    c.fillStyle = dark ? '#a6ccebaf' : '#24384e72';
-    for (const list of buckets) if (list) disks(list, r * 1.32);
-  }
-  if (p.object !== 'can')
-    buckets.forEach((list, level) => {
-      c.fillStyle = sand
-        ? grain[level]
-        : !isNight() && dark && level < 2
-          ? '#c7e2ff'
-          : colors[level];
-      disks(list, r);
-      if (r > 1.85) {
-        c.fillStyle = '#ffffff50';
-        disks(list, r * 0.38, -r * 0.37);
+    function disks(list, size, offset = 0) {
+      // For grains smaller than a pixel, a coverage-matched square avoids
+      // tessellating tens of thousands of almost invisible circles.
+      if (sand && size < 0.52) {
+        const side = size * 1.772454;
+        for (let j = 0; j < list.length; j += 2)
+          c.fillRect(list[j] - side / 2, list[j + 1] - side / 2, side, side);
+        return;
       }
-    });
+      c.beginPath();
+      for (let j = 0; j < list.length; j += 2) {
+        c.moveTo(list[j] + size, list[j + 1] + offset);
+        c.arc(list[j], list[j + 1] + offset, size, 0, Math.PI * 2);
+      }
+      c.fill();
+    }
+    // A low-opacity underlayer keeps the silhouette continuous when zoomed out.
+    if (p.object !== 'can' && !sand && p.radius > 77) {
+      c.fillStyle = dark ? '#a6ccebaf' : '#24384e72';
+      for (const list of buckets) if (list) disks(list, r * 1.32);
+    }
+    if (p.object !== 'can')
+      buckets.forEach((list, level) => {
+        c.fillStyle = sand
+          ? grain[level]
+          : !isNight() && dark && level < 2
+            ? '#c7e2ff'
+            : colors[level];
+        disks(list, r);
+        if (r > 1.85) {
+          c.fillStyle = '#ffffff50';
+          disks(list, r * 0.38, -r * 0.37);
+        }
+      });
+  }
   if (marker) {
     c.beginPath();
     c.arc(...marker, r + 5, 0, Math.PI * 2);
@@ -482,6 +756,21 @@ function pathHistory(b, view, p, run, i) {
   c.restore();
 }
 
+// The active scene is the only hit-test target. Keep the coordinates
+// at full precision for selection, independent of raster mask quantization.
+let hitBuffer = new Float64Array(0);
+function hitList(count) {
+  if (hitBuffer.length < count * 3) hitBuffer = new Float64Array(count * 3);
+  let length = 0;
+  return {
+    push(x, y, i) {
+      hitBuffer[length++] = x;
+      hitBuffer[length++] = y;
+      hitBuffer[length++] = i;
+    },
+    result: () => hitBuffer.subarray(0, length),
+  };
+}
 export function renderScene(canvas, p, runs, index, compare, selection) {
   const { ctx: c, w, h } = surface(canvas);
   const b = brush(c),
@@ -491,7 +780,7 @@ export function renderScene(canvas, p, runs, index, compare, selection) {
   const view = layout(p, w, h, compare, frames);
   const { panelW: W, panelH: H, sourceBox: S, exitBox: E, rows, stacked, compact } = view;
   const colors = palette(p),
-    hits = [],
+    hits = compare ? null : hitList(frames[0].data.length / 4),
     moon = p.scene === 'moon';
   const labels = { A: 'Platform', B: 'Object', C: 'Blue exit' },
     ink = isNight() ? '#d9e3ee' : '#1e354f';
@@ -501,7 +790,7 @@ export function renderScene(canvas, p, runs, index, compare, selection) {
     dot(x + 4, 20, 4, color);
     text(label, x + 15, 20, compact ? 10 : 12, dark ? '#eef6ff' : ink, 670);
   }
-  box(0, 0, w, h, isNight() ? '#1b222b' : 'white');
+  if (compare) box(0, 0, w, h, isNight() ? '#1b222b' : 'white');
   ids.forEach((id, j) => {
     const f = frames[j];
     c.save();
@@ -510,8 +799,8 @@ export function renderScene(canvas, p, runs, index, compare, selection) {
     const entryFront = paintEntry(b, view, p, f.t, f.fraction === 1);
     const exitFront = paintExit(b, view, p, f.t);
     pathHistory(b, view, p, runs[id], index);
-    if (f.fraction < 1) material(b, view, p, f, false, colors, compare ? null : hits, selection);
-    if (f.fraction > 0) material(b, view, p, f, true, colors, compare ? null : hits, selection);
+    if (f.fraction < 1) material(b, view, p, f, false, colors, hits, selection);
+    if (f.fraction > 0) material(b, view, p, f, true, colors, hits, selection);
     if (p.arrows && p.object !== 'sensor' && f.fraction && f.localSpeed > 1) {
       const center = envelope(p, f).center,
         [cx, cy] = view.project(...center);
@@ -618,5 +907,5 @@ export function renderScene(canvas, p, runs, index, compare, selection) {
     c.restore();
     c.restore();
   });
-  return hits;
+  return hits ? hits.result() : [];
 }

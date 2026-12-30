@@ -1,3 +1,4 @@
+import { latticeKernel } from './lattice.js';
 import { aperture } from './portal.js';
 import { contacts } from './contact.js';
 import { canShell } from './can.js';
@@ -8,30 +9,35 @@ import { particles } from './particles.js';
 
 // Millimetres, milliseconds, unit particle masses. 1 mm/ms = 1 m/s.
 // Springs across the seam are evaluated on the unfolded portal plane.
-export function simulation(p) {
+export function simulation(p, accelerate = true) {
   const axes = geometry(p),
     timing = plan(p);
   if (p.object === 'sensor') return accelerometer(p, axes, timing);
   const { h, frames } = timing;
   const body = particles(p, h);
-  const { x, z, from, to, length, diagonal } = body;
-  for (let i = 0; i < x.length; i++) x[i] += axes.offset;
-  const n = x.length,
-    rest = length.slice();
-  const u = new Float64Array(n),
-    v = u.slice(),
-    fx = u.slice(),
-    fz = u.slice(),
-    strain = u.slice();
-  const transferred = new Uint8Array(n);
-  const sand = p.object === 'sand',
-    moon = p.scene === 'moon';
-  const impact = p.scene === 'plate';
   const wave = timing.materialSpeed / h,
     k = wave * wave,
     c = p.drag * wave;
+  const fast = accelerate && latticeKernel(p, body, h, k, c);
+  const { x, z, from, to, length, diagonal } = body;
+  for (let i = 0; i < x.length; i++) x[i] += axes.offset;
+  const n = x.length;
+  const { u, v, fx, fz, strain, transferred, rest, factors } = fast || {
+    u: new Float64Array(n),
+    v: new Float64Array(n),
+    fx: new Float64Array(n),
+    fz: new Float64Array(n),
+    strain: new Float64Array(n),
+    transferred: new Uint8Array(n),
+    rest: length.slice(),
+    factors: Float64Array.from(diagonal, (d) => (d ? p.shear : 1)),
+  };
+  const sand = p.object === 'sand',
+    moon = p.scene === 'moon';
+  const impact = p.scene === 'plate';
   const can = p.object === 'can';
-  const collide = contacts(p, body, h, k, c);
+  let collide = fast && !sand ? null : contacts(p, body, h, k, c);
+  const springs = fast ? fast.kernel.springs : springForces;
   const shell = can ? canShell(p, body, h, k, c) : null;
   const gate = aperture(p, axes, x, z, u, v, transferred);
   const wind = airField(p, axes);
@@ -42,7 +48,6 @@ export function simulation(p) {
   });
   let pairs = 0,
     peakPairs = 0;
-  const factors = Float64Array.from(diagonal, (d) => (d ? p.shear : 1));
   const yieldRatio = p.yieldAt / 100;
   const minRatio = p.minLength / 100,
     maxRatio = p.maxLength / 100;
@@ -89,13 +94,25 @@ export function simulation(p) {
     const plastic = Math.min(1, p.flow * dt);
     fx.fill(0);
     fz.fill(0);
-    pairs = collide(u, v, fx, fz, transferred);
+    if (!collide) {
+      pairs = fast.kernel.contacts();
+      // On extreme compaction, switch to the unbounded list on this step.
+      if (pairs < 0) collide = contacts(p, body, h, k, c);
+    }
+    if (collide) pairs = collide(u, v, fx, fz, transferred);
     peakPairs = Math.max(peakPairs, pairs);
     if (shell) shell.apply(u, v, fx, fz, strain, plastic);
     // Keep the hot spring loop free of edge checks. Only split the
     // range for links whose path might wrap around a rim.
     let start = 0;
-    if (nearRim && split) {
+    if (nearRim && split && fast && !sand) {
+      const count = fast.kernel.edges(from.length, clear, fast.pending.byteOffset);
+      for (let j = 0; j < count; j++) {
+        const e = fast.pending[j];
+        if (start < e) springs(start, e, plastic);
+        start = edgeTension(e, from[e], to[e]) ? e + 1 : e;
+      }
+    } else if (nearRim && split) {
       for (let e = 0; e < from.length; e++) {
         const i = from[e],
           j = to[e];
@@ -111,7 +128,7 @@ export function simulation(p) {
     if (start < from.length) springs(start, from.length, plastic);
   }
 
-  function springs(start, end, plastic) {
+  function springForces(start, end, plastic) {
     for (let e = start; e < end; e++) {
       const i = from[e],
         j = to[e];
@@ -146,6 +163,48 @@ export function simulation(p) {
   const reach = radius + axes.rim * 0.12;
   let nearRim = false;
   const rebound = sand ? p.bounce / 100 : 0;
+  function integrateGrid(events, dt, elapsed, sweep, floor, air, stopped) {
+    const result = fast.kernel.advance(
+      dt,
+      exitGravity * axes.cos,
+      exitGravity * axes.sin,
+      sourceGravity,
+      sweep,
+      support ? floor : -Infinity,
+      clear,
+      reach,
+      impact ? barrier : Infinity,
+      axes.half + radius,
+      air,
+      p.speed,
+      p.speed * p.jet * 0.01,
+      axes.half,
+      p.size * 2,
+      stopped,
+      sand ? Math.max(0, 1 - p.friction * c * dt) : 1,
+      fast.pending.byteOffset,
+    );
+    nearRim = result < 0;
+    const count = nearRim ? ~result : result;
+    for (let j = 0; j < count; j++) {
+      const i = fast.pending[j],
+        outside = transferred[i],
+        startZ = z[i];
+      if (
+        gate.move(i, dt, elapsed, radius, radius, events, !outside && support ? floor : -Infinity)
+      )
+        total++;
+      if (transferred[i] && z[i] < 0 && (!outside || startZ >= 0)) gate.supportExit(i, !outside);
+      if (Math.abs(x[i]) > clear) nearRim = true;
+      if (stopped && !transferred[i] && z[i] > 0) v[i] -= axes.sweep;
+      if (impact && transferred[i] && z[i] >= barrier && Math.abs(x[i]) <= axes.half + radius) {
+        hit = true;
+        z[i] = barrier;
+        v[i] = Math.min(v[i], -rebound * v[i]);
+        if (sand) u[i] *= Math.max(0, 1 - p.friction * c * dt);
+      }
+    }
+  }
   function integrate(events, dt, elapsed) {
     internalForces(dt);
     nearRim = false;
@@ -153,6 +212,7 @@ export function simulation(p) {
     const floor = Math.min(0, axes.sweep * elapsed - axes.height) + radius;
     const air = moon ? 1 - Math.exp(-p.air * dt) : 0;
     const stopped = elapsed > closing && elapsed - dt <= closing;
+    if (fast) return integrateGrid(events, dt, elapsed, sweep, floor, air, stopped);
     for (let i = 0; i < n; i++) {
       const outside = transferred[i],
         startZ = z[i];
@@ -198,10 +258,35 @@ export function simulation(p) {
     moon
       ? terminal * dt + ((terminal - v0) * Math.expm1(-p.air * dt)) / p.air
       : dt * (v0 + (floorLaunch ? 0.5 * sourceGravity * dt : 0));
-  const runway = -front - radius - axes.rim * 0.12;
+  // When all particles fit inside the rim, the unloaded motion remains
+  // uniform right to the plane. Solve that first time of impact instead
+  // of applying a whole step of acceleration before interpolating it.
+  const clearApproach = x.every((X) => Math.abs(X) < clear);
+  const exactEntry = (moon || floorLaunch) && clearApproach;
+  // In B a uniform, unforced translation is unchanged across the seam.
+  // Solve every crossing in closed form only if no external force, plate,
+  // rim or cohesive contact can disturb it. No velocity threshold.
+  const uniform =
+    initialFlight && clearApproach && !moon && !impact && p.gravity === 0 && p.rule === 'B'
+      ? z.slice()
+      : null;
+  const runway = exactEntry ? -front : -front - reach;
   let traveled = 0,
     unloaded = initialFlight && runway > 0;
-  function skip(t, dt) {
+  function skip(t, dt, events) {
+    if (uniform) {
+      const end = t + dt;
+      for (let i = 0; i < n; i++) {
+        const arrival = -uniform[i] / p.speed;
+        if (!transferred[i] && arrival <= end) {
+          gate.enter(i, arrival, events);
+          total++;
+        }
+        z[i] = uniform[i] + p.speed * end;
+      }
+      if (events.length > 1) events.sort((a, b) => a.time - b.time);
+      return dt;
+    }
     if (total === n) {
       pairs = 0;
       return coast(t, dt);
@@ -209,20 +294,21 @@ export function simulation(p) {
     if (!unloaded) return false;
     const v0 = v[0];
     let distance = approach(dt, v0);
-    if (traveled + distance >= runway) {
+    const arrival = traveled + distance >= runway;
+    if (arrival) {
       // Stop short of the earliest possible rim contact. This also
       // resolves the approach when a long frame straddles first contact.
       unloaded = false;
       let lo = 0,
         hi = dt;
-      for (let n = 0; n < 30; n++) {
+      for (let n = 0; n < (exactEntry ? 52 : 30); n++) {
         const mid = (lo + hi) * 0.5;
         if (traveled + approach(mid, v0) < runway) lo = mid;
         else hi = mid;
       }
       dt = lo;
-      if (dt <= timing.dt) return false;
-      distance = approach(dt, v0);
+      if (!exactEntry && dt <= timing.dt) return false;
+      distance = exactEntry ? runway - traveled : approach(dt, v0);
     }
     traveled += distance;
     const speed = moon
@@ -231,6 +317,11 @@ export function simulation(p) {
     for (let i = 0; i < n; i++) {
       z[i] += distance;
       v[i] = speed;
+      if (arrival && exactEntry && z[i] >= -1e-10) {
+        z[i] = 0;
+        gate.enter(i, t + dt, events);
+        total++;
+      }
     }
     return dt;
   }
@@ -295,5 +386,5 @@ export function simulation(p) {
       coast: cruising,
     };
   }
-  return { sample, n, timing };
+  return { sample, n, timing, accelerated: !!fast };
 }

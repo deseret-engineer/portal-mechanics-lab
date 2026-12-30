@@ -8,6 +8,11 @@ export function brush(c) {
     return g;
   }
   function box(x, y, w, h, fill, r = 0, stroke = null, weight = 1) {
+    if (!r && !stroke) {
+      c.fillStyle = fill;
+      c.fillRect(x, y, w, h);
+      return;
+    }
     c.beginPath();
     c.roundRect(x, y, w, h, r);
     c.fillStyle = fill;
@@ -66,7 +71,14 @@ export function brush(c) {
   function clip(rect) {
     c.save();
     c.beginPath();
-    c.rect(rect.x, rect.y, rect.w, rect.h);
+    // Panels are axis-aligned. Clip at whole backing pixels to avoid
+    // allocating an anti-alias mask over the full canvas on every draw.
+    const m = c.getTransform();
+    const x = Math.round(rect.x * m.a + m.e),
+      y = Math.round(rect.y * m.d + m.f);
+    const w = Math.round((rect.x + rect.w) * m.a + m.e) - x;
+    const h = Math.round((rect.y + rect.h) * m.d + m.f) - y;
+    c.rect((x - m.e) / m.a, (y - m.f) / m.d, w / m.a, h / m.d);
     c.clip();
   }
   function bolt(x, y, r) {
@@ -103,21 +115,38 @@ export function brush(c) {
       if (rim > 2) bolt(end, y * 0.52, Math.min(rim * 0.23, y * 0.18));
     }
     c.save();
-    c.shadowColor = color;
-    c.shadowBlur = 9;
     const t = Math.max(1.5, y * 0.32);
+    const spread = t / 2 + 6;
+    box(
+      -half,
+      -spread,
+      half * 2,
+      spread * 2,
+      ramp(
+        0,
+        -spread,
+        0,
+        spread,
+        color + '00',
+        color + '18',
+        color + '66',
+        color + 'a8',
+        color + '66',
+        color + '18',
+        color + '00',
+      ),
+      Math.min(spread, half),
+    );
     box(-half, -t / 2, half * 2, t, color, Math.min(t / 2, half));
-    c.shadowBlur = 0;
     line(-half * 0.99, -t * 0.15, half * 0.99, -t * 0.15, '#ffffffbc', Math.min(1, t * 0.28));
     c.restore();
   }
   function grid(rect, spacing) {
     const { x, y, w, h } = rect;
-    box(x, y, w, h, dark ? '#11171e' : '#f7f9fb');
-    for (let i = x + ((w / 2) % spacing); i < x + w; i += spacing)
-      line(i, y, i, y + h, dark ? '#708daa24' : '#809ab322', 0.7);
-    for (let j = y + ((h / 2) % spacing); j < y + h; j += spacing)
-      line(x, j, x + w, j, dark ? '#708daa24' : '#809ab322', 0.7);
+    box(x - 1, y - 1, w + 2, h + 2, dark ? '#11171e' : '#f7f9fb');
+    c.fillStyle = dark ? '#708daa24' : '#809ab322';
+    for (let i = x + ((w / 2) % spacing); i < x + w; i += spacing) c.fillRect(i - 0.35, y, 0.7, h);
+    for (let j = y + ((h / 2) % spacing); j < y + h; j += spacing) c.fillRect(x, j - 0.35, w, 0.7);
   }
   function scaleMark(pxPerMm, x, y, dark) {
     const mm = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000]
@@ -282,8 +311,63 @@ function planet() {
   return sky;
 }
 
+// Stars, sky and distant Earth stay fixed as the camera tracks material.
+// Cache them at the canvas density, preserving the terrain's random seed.
+let backdrop;
 export function lunarScene(b, rect, surfaceY) {
-  const { c, box, line, poly, dot, ramp } = b,
+  const { c } = b,
+    { x, y, w, h } = rect,
+    m = c.getTransform();
+  const W = Math.ceil(w * m.a),
+    H = Math.ceil(h * m.d);
+  if (!backdrop || backdrop.W !== W || backdrop.H !== H || backdrop.w !== w || backdrop.h !== h) {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+    ctx.setTransform(W / w, 0, 0, H / h, 0, 0);
+    const seed = paintSky(brush(ctx), { x: 0, y: 0, w, h });
+    backdrop = {
+      buffer: ctx.getImageData(0, 0, W, H),
+      W,
+      H,
+      w,
+      h,
+      seed,
+      ctx,
+      terrainY: null,
+      candidate: null,
+    };
+  }
+  // Cache the terrain only when the camera has stopped moving. An
+  // uninterrupted pan still incurs just the normal one-pass terrain draw.
+  const level = surfaceY - y;
+  if (surfaceY && W * H <= 3000000 && backdrop.terrainY !== level && backdrop.candidate === level) {
+    const { ctx, seed } = backdrop;
+    ctx.putImageData(backdrop.buffer, 0, 0);
+    paintTerrain(brush(ctx), { x: 0, y: 0, w, h }, level, seed);
+    backdrop.terrain = ctx.getImageData(0, 0, W, H);
+    backdrop.terrainY = level;
+  }
+  backdrop.candidate = surfaceY ? level : null;
+  const cached = surfaceY && backdrop.terrainY === level;
+  // putImageData bypasses transforms and clipping. Restrict the copy
+  // to the integer backing pixels of this exit, including in Compare.
+  const X = Math.round(x * m.a + m.e),
+    Y = Math.round(y * m.d + m.f);
+  c.putImageData(
+    cached ? backdrop.terrain : backdrop.buffer,
+    X,
+    Y,
+    0,
+    0,
+    Math.round((x + w) * m.a + m.e) - X,
+    Math.round((y + h) * m.d + m.f) - Y,
+  );
+  if (surfaceY && !cached) paintTerrain(b, rect, surfaceY, backdrop.seed);
+}
+function paintSky(b, rect) {
+  const { c, box, line, dot, ramp } = b,
     { x, y, w, h } = rect;
   box(x, y, w, h, ramp(0, y, 0, y + h, '#061123', '#10233b', '#254061'));
   let seed = 381;
@@ -300,7 +384,12 @@ export function lunarScene(b, rect, surfaceY) {
   }
   const d = Math.min(w * 0.27, h * 0.29, 144);
   c.drawImage(planet(), x + w - d * 1.13, y + Math.min(44, h * 0.15), d, d);
-  if (!surfaceY) return;
+  return seed;
+}
+function paintTerrain(b, rect, surfaceY, seed) {
+  const { c, line, poly } = b,
+    { x, y, w, h } = rect;
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   for (let row = 0; row < 3; row++) {
     const points = [
       [x, y + h],

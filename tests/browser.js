@@ -296,6 +296,19 @@ try {
       location.hash.includes('canWave=1850'),
   );
   console.log('Can shell controls, shortening metric and link passed');
+  // Revisit a completed setup. Its worker should be reused only when
+  // every physics parameter is restored.
+  let workers = 0;
+  page.on('worker', () => workers++);
+  const previousSpeed = await control('speed').inputValue();
+  await change('speed', previousSpeed === '171' ? 172 : 171);
+  await settle();
+  assert.ok(workers > 0);
+  const starts = workers;
+  await change('speed', previousSpeed);
+  await settle();
+  assert.equal(workers, starts);
+  console.log('Completed run reused on return to previous settings');
   await option('sand');
   await option('press');
   await option('B');

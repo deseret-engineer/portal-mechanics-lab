@@ -71,11 +71,14 @@ export function aperture(p, axes, x, z, u, v, passed) {
     x[i] = x1;
     z[i] = z1;
     if (out || z0 > 0 || z1 < 0 || z1 <= z0) return false;
-    const normalIn = v[i],
-      tangentIn = u[i];
     const remainder = (dt * z1) / (z1 - z0);
     const at = x1 - ((x1 - x0) * remainder) / dt;
     if (Math.abs(at) > inner + 1e-9) return false;
+    return enter(i, elapsed, events, at, remainder, inner, reach);
+  }
+  function enter(i, elapsed, events, at = x[i], remainder = 0, inner = Infinity, reach = 0) {
+    const normalIn = v[i],
+      tangentIn = u[i];
     const before = axes.incoming(tangentIn, normalIn, elapsed - remainder);
     [u[i], v[i]] = axes.cross(tangentIn, normalIn, elapsed - remainder);
     const after = axes.outgoing(u[i], v[i]);
@@ -92,6 +95,7 @@ export function aperture(p, axes, x, z, u, v, passed) {
   }
   return {
     move,
+    enter,
     supportExit,
     get faceHits() {
       return faceHits;

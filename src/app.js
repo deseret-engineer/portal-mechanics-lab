@@ -66,7 +66,8 @@ let playing = true,
   previous = 0,
   requested = null,
   notice,
-  redraw = true;
+  redraw = true,
+  queued = false;
 let cell = 0;
 const meters = meterPanel($('meters'), (index) => {
   if (index !== null) {
@@ -74,7 +75,7 @@ const meters = meterPanel($('meters'), (index) => {
     $('metric').value = 'reading';
   }
   updateLink();
-  redraw = true;
+  invalidate();
 });
 const themeButton = $('theme');
 const themeKey = 'portal-mechanics-lab-appearance';
@@ -94,7 +95,7 @@ function theme() {
   themeButton.innerHTML = icon(darkMode ? 'sun' : 'moon', 18);
   themeButton.title = darkMode ? 'Switch to light mode' : 'Switch to dark mode';
   themeButton.setAttribute('aria-pressed', String(darkMode));
-  redraw = true;
+  invalidate();
 }
 themeButton.onclick = () => {
   darkMode = !darkMode;
@@ -181,21 +182,80 @@ function rangeFill(el) {
   el.style.setProperty('--fill', (100 * (el.value - el.min)) / (el.max - el.min) + '%');
 }
 
+// Retain only completed, inactive runs. Include all physics settings in
+// the key by default. Theme, camera and playback changes can reuse the data.
+const viewOnly = new Set([
+  'rule',
+  'zoom',
+  'loop',
+  'hold',
+  'repeat',
+  'syncTime',
+  'stitched',
+  'anchor',
+  'grid',
+  'arrows',
+  'trails',
+  'cool',
+  'hot',
+  'orange',
+  'blue',
+  'fullScale',
+  'scale',
+  'heat',
+  'radius',
+]);
+const physicsKeys = Object.keys(defaults).filter((k) => !viewOnly.has(k));
+const recent = new Map();
+let retained = 0;
+const memoryBudget = (navigator.deviceMemory <= 4 ? 20 : 48) * 1024 * 1024;
+function takeRun(key) {
+  const r = recent.get(key);
+  if (r) {
+    retained -= r.bytes;
+    recent.delete(key);
+  }
+  return r;
+}
+function trimRuns(limit) {
+  while (recent.size && (retained > limit || recent.size > 12)) takeRun(recent.keys().next().value);
+}
 function stopJobs() {
-  Object.values(runs).forEach((r) => r.worker?.terminate());
+  for (const r of Object.values(runs)) {
+    if (r.worker) {
+      r.worker.terminate();
+      continue;
+    }
+    if (r.error || !r.frames.length) continue;
+    const n = r.frames[0].data.length / 4;
+    // Budget space for the event records and non-particle frame metadata.
+    r.bytes = (16 * n + 2048) * r.frames.length + 256 * n;
+    if (r.bytes > memoryBudget) continue;
+    takeRun(r.key);
+    recent.set(r.key, r);
+    retained += r.bytes;
+    trimRuns(memoryBudget);
+  }
   runs = {};
 }
 function calculate(id) {
   if (runs[id]) return;
+  const key = JSON.stringify([id, ...physicsKeys.map((k) => settings[k])]);
+  const cached = takeRun(key);
+  if (cached) {
+    runs[id] = cached;
+    invalidate();
+    return;
+  }
   const job = new Worker(workerURL);
-  const run = { worker: job, frames: [], events: [], first: null, last: null };
+  const run = { key, worker: job, frames: [], events: [], first: null, last: null };
   runs[id] = run;
   function fail(reason) {
     job.terminate();
     if (runs[id] !== run) return;
     run.error = reason;
     setPlaying(false);
-    redraw = true;
+    invalidate();
     message(reason);
   }
   job.onerror = (event) => fail(event.message || 'Could not run the simulator in this browser.');
@@ -213,7 +273,7 @@ function calculate(id) {
       job.terminate();
       run.worker = null;
     }
-    redraw = true;
+    invalidate();
   };
   job.postMessage({ ...settings, rule: id });
 }
@@ -229,9 +289,11 @@ function ensureRuns() {
       }
   }
   activeIds().forEach(calculate);
+  if (estimate * activeIds().length > memoryBudget * 2) trimRuns(0);
 }
 function setPlaying(value) {
   playing = value;
+  invalidate();
   updateLink();
   previous = 0;
   $('play').innerHTML = icon(playing ? 'pause' : 'play', 19);
@@ -243,7 +305,7 @@ function seek(frame) {
   updateLink();
   phase = ((1 - settings.hold / 100) * cursor) / end();
   previous = 0;
-  redraw = true;
+  invalidate();
 }
 function pauseAt(i) {
   setPlaying(false);
@@ -276,7 +338,7 @@ function choose(key, value) {
     ensureRuns();
     sync();
     previous = 0;
-    redraw = true;
+    invalidate();
     return;
   }
   if (settings[key] === value) return;
@@ -342,6 +404,7 @@ function numericField(key, target, quick) {
         message('Choose a value between ' + lo + ' and ' + hi + '.');
         return;
       }
+      if (settings[key] === +value) return;
       settings[key] = +value;
       slider.value = value;
       rangeFill(slider);
@@ -438,7 +501,7 @@ function sync() {
   $('jumps').hidden = comparing;
   $('first').textContent = sensor ? 'Nose enters' : 'First crossing';
   $('last').textContent = sensor ? 'Tail clears' : 'Last crossing';
-  redraw = true;
+  invalidate();
 }
 
 function syncStitch() {
@@ -452,13 +515,13 @@ function syncStitch() {
 }
 $('stitchAnchors').onchange = (event) => {
   settings.anchor = event.target.value;
-  redraw = true;
+  invalidate();
   updateLink();
 };
 $('stitched').onchange = () => {
   settings.stitched = $('stitched').checked;
   syncStitch();
-  redraw = true;
+  invalidate();
   updateLink();
 };
 let lastPaint = [];
@@ -471,12 +534,19 @@ function render() {
   const progress = $('progress');
   progress.classList.toggle('error', !!err);
   progress.hidden = !err && countThrough() >= end();
-  progress.textContent =
-    err || 'Calculating ' + Math.floor((100 * (countThrough() + 1)) / timing.frames) + '%';
+  if (!progress.hidden)
+    progress.textContent =
+      err || 'Calculating ' + Math.floor((100 * (countThrough() + 1)) / timing.frames) + '%';
   $('timeline').value = cursor;
   rangeFill($('timeline'));
   $('clock').value = timing.timeAt(cursor).toFixed(timing.duration < 1 ? 3 : 2) + ' ms';
   if (i < 0) {
+    if (!err && $('scene').dataset.frame === '-1') {
+      $('why').textContent = cursor
+        ? 'Calculating the selected time…'
+        : 'Preparing the experiment…';
+      return;
+    }
     hits = [];
     lastPaint = [];
     $('scene').dataset.frame = '-1';
@@ -536,21 +606,30 @@ function render() {
     sensor = settings.object === 'sensor',
     total = f.data.length / 4;
   const metric = $('metric').value;
+  graphFrame = chart($('graph'), runs, activeIds(), metric, i, end(), timing, cell);
   const moon = settings.scene === 'moon';
   if (moon && !comparing) {
     $('earthView').textContent = f.fraction ? numberValue(f.speed) + ' m/s' : '—';
     $('moonView').textContent = f.fraction ? numberValue(f.localSpeed) + ' m/s' : '—';
   }
+  // Reuse the three metric cells. Most frames only change the digits.
+  const metrics = $('metrics');
+  let index = 0;
   function stat(name, num, unit) {
-    return (
-      '<div class="stat">' +
-      name +
-      '<strong>' +
-      numberValue(num) +
-      ' <em>' +
-      unit +
-      '</em></strong></div>'
-    );
+    let node = metrics.children[index++];
+    if (!node) {
+      node = document.createElement('div');
+      node.className = 'stat';
+      const value = document.createElement('strong');
+      value.append(document.createTextNode(''), document.createElement('em'));
+      node.append(document.createTextNode(''), value);
+      metrics.append(node);
+    }
+    const strong = node.lastChild;
+    const text = numberValue(num) + ' ';
+    if (node.firstChild.data !== name) node.firstChild.data = name;
+    if (strong.firstChild.data !== text) strong.firstChild.data = text;
+    if (strong.lastChild.textContent !== unit) strong.lastChild.textContent = unit;
   }
   if (sensor)
     $('analysisTitle').textContent =
@@ -559,31 +638,22 @@ function render() {
     $('why').textContent = sensor
       ? 'Select a sensor to compare axial loads.'
       : 'A keeps platform velocity. B rotates motion. C matches blue.';
-    $('metrics').innerHTML = allRules
-      .map((id) =>
-        stat(
-          id + ' · ' + rules[id][0],
-          measure(runs[id].frames[i], metric, cell),
-          traces[metric][1],
-        ),
-      )
-      .join('');
+    for (const id of allRules)
+      stat(id + ' · ' + rules[id][0], measure(runs[id].frames[i], metric, cell), traces[metric][1]);
   } else {
-    $('why').textContent = explain(settings, f, i === end(), cell);
-    $('metrics').innerHTML =
-      (sensor
-        ? stat('Mass through', f.fraction * 100, '%')
-        : stat('Transferred', f.total, '/ ' + total.toLocaleString('en-US'))) +
-      (sensor
-        ? stat('Peak load', f.peaks[cell] / 9.80665, 'g')
-        : stat(moon ? 'Speed vs. blue' : 'Group speed', moon ? f.relativeSpeed : f.speed, 'm/s')) +
-      (sensor
-        ? stat('Axial load', f.readings[cell] / 9.80665, 'g')
-        : settings.object === 'sand'
-          ? stat('Spread', f.width, 'mm')
-          : settings.object === 'can'
-            ? stat('Shortening', f.shortening, '%')
-            : stat('Peak strain', f.peak * 100, '%'));
+    const why = explain(settings, f, i === end(), cell);
+    if ($('why').textContent !== why) $('why').textContent = why;
+    if (sensor) {
+      stat('Mass through', f.fraction * 100, '%');
+      stat('Peak load', f.peaks[cell] / 9.80665, 'g');
+      stat('Axial load', f.readings[cell] / 9.80665, 'g');
+    } else {
+      stat('Transferred', f.total, '/ ' + total.toLocaleString('en-US'));
+      stat(moon ? 'Speed vs. blue' : 'Group speed', moon ? f.relativeSpeed : f.speed, 'm/s');
+      if (settings.object === 'sand') stat('Spread', f.width, 'mm');
+      else if (settings.object === 'can') stat('Shortening', f.shortening, '%');
+      else stat('Peak strain', f.peak * 100, '%');
+    }
   }
   $('first').disabled = run.first == null && run.frames.length === timing.frames;
   $('last').disabled = run.last == null && run.frames.length === timing.frames;
@@ -612,15 +682,25 @@ function render() {
   }
   $('cellDetail').hidden = !sensor || comparing;
   if (sensor && !comparing) cellDetail($('cellDetail'), settings, f, cell);
-  graphFrame = chart($('graph'), runs, activeIds(), metric, i, end(), timing, cell);
-  $('graphNote').textContent =
+  const note =
     (moon && metric === 'speed' ? 'Speed in the Earth frame.' : traces[metric][2]) +
     (comparing ? ' Green A · Blue B · Purple C.' : ' Amber marks transfer.') +
     (timing.split ? ' Time scale changes at the dashed line.' : '') +
     (activeIds().some((id) => runs[id].frames[i].coast) ? ' Free flight.' : '');
+  if ($('graphNote').textContent !== note) $('graphNote').textContent = note;
 }
 
+function queueTick() {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(tick);
+}
+function invalidate() {
+  redraw = true;
+  queueTick();
+}
 function tick(now) {
+  queued = false;
   const ready = countThrough();
   if (requested) {
     const key = runs[settings.rule]?.[requested];
@@ -653,7 +733,7 @@ function tick(now) {
     redraw = false;
     render();
   }
-  requestAnimationFrame(tick);
+  if (playing && ready >= cursor) queueTick();
 }
 $('play').onclick = toggle;
 $('restart').onclick = () => {
@@ -682,7 +762,7 @@ $('compare').onclick = () => {
   previous = 0;
 };
 $('metric').onchange = () => {
-  redraw = true;
+  invalidate();
   updateLink();
 };
 for (const id of ['first', 'last'])
@@ -699,7 +779,7 @@ $('track').onclick = () => {
     selected = run.frames[run.first || 0].events[0]?.i ?? 0;
     if (run.first != null) pauseAt(run.first);
   }
-  redraw = true;
+  invalidate();
 };
 $('scene').onclick = (e) => {
   if (comparing) {
@@ -724,20 +804,20 @@ $('scene').onclick = (e) => {
       updateLink();
     }
     selected = null;
-    redraw = true;
+    invalidate();
     return;
   }
   if (selected !== null) {
     setPlaying(false);
     message('Tracking particle ' + (selected + 1) + ' · See its velocity below.');
   }
-  redraw = true;
+  invalidate();
 };
 for (const [id, step] of Object.entries({ zoomOut: -0.15, zoomIn: 0.15, zoomHome: 0 })) {
   $(id).onclick = () => {
     updateLink();
     settings.zoom = step ? Math.max(0.5, Math.min(2, +(settings.zoom + step).toFixed(2))) : 1;
-    redraw = true;
+    invalidate();
   };
 }
 window.addEventListener('keydown', (event) => {
@@ -1152,8 +1232,7 @@ $('upload').onchange = async (e) => {
   }
   e.target.value = '';
 };
-const resize = new ResizeObserver(() => (redraw = true));
+const resize = new ResizeObserver(invalidate);
 resize.observe($('scene'));
 resize.observe($('stitchedScene'));
 openLink();
-requestAnimationFrame(tick);

@@ -1,3 +1,4 @@
+import { sensorSpec } from '../src/sensor.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaults, validate, bodies, setups, rules } from '../src/settings.js';
@@ -91,7 +92,7 @@ test('Can hits the plate and deforms. Sensor rings after a stop.', () => {
   assert.ok(can.at(-1).hit && can.at(-1).peak > 0.01);
   const sensor = run({ object: 'sensor', scene: 'floor', rule: 'C', gravity: 0 });
   assert.ok(sensor.some((f) => f.offset > 1) && sensor.some((f) => f.offset < -1));
-  const still = run({ object: 'sensor', scene: 'press', rule: 'A', gravity: 0 });
+  const still = run({ object: 'sensor', scene: 'press', rule: 'B', gravity: 0 });
   assert.ok(still.every((f) => Math.abs(f.offset) < 1e-6));
 });
 test('The Moon air stream lifts grains without a press', () => {
@@ -127,4 +128,121 @@ test('Settings validate types, numeric bounds, names and colors', () => {
     { arrows: 'no' },
   ])
     assert.throws(() => validate({ ...defaults, ...invalid }));
+});
+
+test('The Earth and lunar frames are related by a vector velocity, with independent air speed', () => {
+  const p = { ...defaults, scene: 'moon', angle: 90, rule: 'B' };
+  const a = geometry(p);
+  close(a.relativeSpeed, 552.3);
+  close(geometry({ ...p, speed: 1800 }).relativeSpeed, a.relativeSpeed);
+  close(geometry({ ...p, orbitalMotion: false }).relativeSpeed, 0);
+  close(geometry({ ...p, orbitalMotion: false, slide: -34 }).relativeSpeed, 34);
+  const forward = a.outgoing(...a.cross(0, 125));
+  close(forward[0], 552.3);
+  close(forward[1], 125);
+  const c = geometry({ ...p, rule: 'C' });
+  close(Math.hypot(...c.outgoing(...c.cross(0, 125))), 552.3);
+  const world = geometry({ ...p, rule: 'A' });
+  const [u, v] = world.cross(0, 125);
+  close(u, -552.3);
+  close(v, 125);
+  const tilted = geometry({ ...p, bearing: 90, slide: 20, angle: 0 });
+  close(tilted.blueX, -465.1);
+  close(tilted.blueY, 997.4);
+  const [x, y] = tilted.labPosition(20, 40, 2);
+  const [lx, ly] = tilted.destination(20, 40, 2);
+  close(x - lx, 2 * tilted.driftX);
+  close(y - ly, 2 * tilted.driftY);
+});
+test('Each individual sensor part exits at the lunar portal velocity in C, prior to bond forces', () => {
+  const frames = run({ scene: 'moon', object: 'sensor', rule: 'C', angle: 90, moonG: 0 });
+  const events = frames.flatMap((f) => f.events);
+  assert.equal(events.length, 233);
+  for (const e of events) {
+    close(e.after[0], 552.3);
+    close(e.after[1], 0);
+  }
+  const f = frames.at(-1);
+  close(f.speed, Math.hypot(f.tangent + 552.3, f.normal));
+});
+test('All 233 nodes cross independently, including both springs and the proof mass of each cell', () => {
+  for (const scene of Object.keys(setups))
+    for (const rule of Object.keys(rules)) {
+      const p = {
+        ...defaults,
+        object: 'sensor',
+        scene,
+        rule,
+        samples: 153,
+        angle: scene === 'moon' ? 90 : 45,
+      };
+      const frames = run(p),
+        spec = sensorSpec(p);
+      let prev = 0,
+        partial = 0;
+      for (const f of frames) {
+        assert.ok(f.fraction >= prev && f.fraction <= 1);
+        assert.ok(f.readings.every(Number.isFinite));
+        if (f.fraction > 0 && f.fraction < 1) partial++;
+        prev = f.fraction;
+      }
+      assert.ok(partial >= 15);
+      assert.equal(prev, 1);
+      const events = frames.flatMap((f) => f.events);
+      assert.equal(events.length, spec.n);
+      const times = new Map(events.map((e) => [e.i, e.time]));
+      assert.equal(times.size, spec.n);
+      for (let j = 0; j < p.cells; j++) {
+        const { inner } = spec.cell(j);
+        const passage = Array.from({ length: 13 }, (_, k) => times.get(inner + k));
+        assert.ok(new Set(passage).size > 5);
+        if (rule === 'B' && scene === 'press')
+          assert.ok(passage.every((t, i) => i === 0 || t < passage[i - 1]));
+      }
+      if (scene === 'press') close(events[0].time, p.gap / p.speed, 0.0001);
+    }
+});
+test('Axial response distinguishes supported weight, free flight and a shock traveling along the stick', () => {
+  const supported = run({
+    scene: 'press',
+    object: 'sensor',
+    speed: 1,
+    fit: false,
+    duration: 12,
+  }).at(-1);
+  for (const reading of supported.readings) close(reading / 9.80665, 1, 0.05);
+  const free = run({ scene: 'floor', object: 'sensor', fit: false, duration: 0.4 });
+  for (const reading of free.at(-1).readings) close(reading, 0, 0.0001);
+  const impact = run({ object: 'sensor', scene: 'floor', rule: 'C', samples: 153 });
+  const front = impact.find((f) => f.readings[0] > 100 || f.readings[0] < -100);
+  assert.ok(front.fraction < 0.3 && Math.abs(front.readings[0]) > Math.abs(front.readings[7]));
+  for (let i = 0; i < 8; i++)
+    for (let j = 1; j < impact.length; j++) {
+      assert.ok(impact[j].peaks[i] >= Math.abs(impact[j].readings[i]));
+      assert.ok(impact[j].peaks[i] >= impact[j - 1].peaks[i]);
+    }
+});
+test('A/B/C fit together at every frame of the floor tube comparison', () => {
+  const p = { ...defaults, scene: 'floor', object: 'tube', angle: 35 };
+  const runs = Object.keys(rules).map((rule) => run({ ...p, rule }));
+  for (let i = 0; i < p.samples; i++) {
+    const frames = runs.map((list) => list[i]);
+    for (const [w, h] of [
+      [765, 475],
+      [372, 510],
+    ]) {
+      const v = layout(p, w, h, true, frames);
+      for (const f of frames) {
+        for (let j = 0; j < f.data.length; j += 4) {
+          const right = f.data[j + 3];
+          const [x, y] = (right ? v.dest : v.source)(f.data[j], f.data[j + 1], f.t);
+          const b = right ? v.exitBox : v.sourceBox;
+          assert.ok(
+            x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h,
+            'frame ' + i + ' at ' + [x, y],
+          );
+        }
+      }
+    }
+  }
 });

@@ -1,3 +1,4 @@
+import { accelerometer } from './sensor.js';
 import { geometry, plan } from './geometry.js';
 import { particles, diskForces } from './particles.js';
 
@@ -6,6 +7,7 @@ import { particles, diskForces } from './particles.js';
 export function simulation(p) {
   const axes = geometry(p),
     timing = plan(p);
+  if (p.object === 'sensor') return accelerometer(p, axes, timing);
   const { dt, h, frames, iterations, interval } = timing;
   const { x, z, from, to, length, diagonal } = particles(p, h);
   const n = x.length,
@@ -17,11 +19,8 @@ export function simulation(p) {
     strain = u.slice();
   const transferred = new Uint8Array(n);
   const sand = p.object === 'sand',
-    sensor = p.object === 'sensor',
     moon = p.scene === 'moon';
-  const impact = p.scene === 'plate',
-    massTravel = (p.travel * p.size) / 100;
-  const omega = (Math.PI * 2 * p.spring) / 1000;
+  const impact = p.scene === 'plate';
   const wave = p.stiffness / h,
     k = wave * wave,
     c = p.drag * wave;
@@ -32,14 +31,11 @@ export function simulation(p) {
     maxRatio = p.maxLength / 100;
   const sourceGravity = -axes.direction * 0.001 * p.gravity;
   const exitGravity = -0.001 * (moon ? p.moonG : p.gravity);
-  const radius = sensor ? p.size * 0.5 : h * 0.5;
-  const barrier = sensor ? Math.max(p.stop, radius) - radius : Math.max(0, p.stop - radius);
+  const radius = h * 0.5;
+  const barrier = Math.max(0, p.stop - radius);
   const airResponse = 1 - Math.exp(-p.air * dt);
   let elapsed = 0,
-    offset = 0,
-    relative = 0,
     hit = false,
-    clipped = false,
     total = 0,
     frame = 0;
   v.fill(moon ? 0 : p.speed);
@@ -80,10 +76,8 @@ export function simulation(p) {
     for (let i = 0; i < n; i++) {
       const outside = transferred[i];
       const gravity = outside ? exitGravity * axes.sin : sourceGravity;
-      // A spring measures non-gravitational acceleration of the casing.
-      let freeVelocity = v[i] + gravity * dt;
       u[i] += dt * (fx[i] - (outside ? exitGravity * axes.cos : 0));
-      v[i] = freeVelocity + dt * fz[i];
+      v[i] += dt * (gravity + fz[i]);
       if (!outside && moon) v[i] += (p.speed - v[i]) * airResponse;
       x[i] += dt * u[i];
       z[i] += dt * v[i];
@@ -94,32 +88,23 @@ export function simulation(p) {
       }
       if (!outside && z[i] >= 0) {
         const before = axes.incoming(u[i], v[i]);
-        const normalIn = v[i];
+        const normalIn = v[i],
+          tangentIn = u[i];
+        const remainder = normalIn > 0 ? Math.min(dt, z[i] / normalIn) : 0;
         [u[i], v[i]] = axes.cross(u[i], v[i]);
         const after = axes.outgoing(u[i], v[i]);
-        if (sensor && p.rule !== 'B') {
-          freeVelocity = before[0] * axes.cos + before[1] * axes.sin + (freeVelocity - normalIn);
-        }
+        x[i] += (u[i] - tangentIn) * remainder;
+        z[i] = v[i] * remainder;
         // A transfer is a single event, even for a negative outgoing normal.
         transferred[i] = 1;
         total++;
-        events.push({ i, time: elapsed, before, after, normalIn, normalOut: v[i] });
+        events.push({ i, time: elapsed - remainder, before, after, normalIn, normalOut: v[i] });
       }
       if (impact && transferred[i] && z[i] >= barrier) {
         hit = true;
         z[i] = barrier;
         v[i] = Math.min(0, v[i]);
         if (sand) u[i] *= Math.max(0, 1 - p.friction * c * dt);
-      }
-      if (sensor) {
-        relative +=
-          freeVelocity - v[i] - dt * (omega * omega * offset + 2 * p.damping * omega * relative);
-        offset += dt * relative;
-        if (Math.abs(offset) > massTravel) {
-          clipped = true;
-          relative = 0;
-          offset = Math.sign(offset) * massTravel;
-        }
       }
     }
   }
@@ -152,7 +137,10 @@ export function simulation(p) {
       }
     }
     const normal = total ? sumV / total : 0;
-    const speed = total ? Math.hypot(sumU / total + p.slide, normal) : 0;
+    const along = total ? sumU / total : 0;
+    const speed = total ? Math.hypot(...axes.outgoing(along, normal)) : 0;
+    const localSpeed = total ? Math.hypot(along + p.slide, normal) : 0;
+    const relativeSpeed = total ? Math.hypot(along, normal) : 0;
     return {
       frame: frame++,
       t,
@@ -163,10 +151,11 @@ export function simulation(p) {
       speed,
       peak,
       width: maxX - minX + h,
-      offset,
-      reading: -offset * omega * omega * 1000,
+      fraction: total / n,
+      localSpeed,
+      relativeSpeed,
+      tangent: total ? along + p.slide : 0,
       hit,
-      clipped,
     };
   }
   return { sample, n, timing };

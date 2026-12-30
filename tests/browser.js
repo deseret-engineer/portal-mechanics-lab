@@ -59,7 +59,13 @@ try {
         }
         if (count > w * 0.05) rows.push(y);
       }
-      return { top: Math.min(...rows), bottom: Math.max(...rows), w, h };
+      const ratio = h / canvas.clientHeight;
+      return {
+        top: Math.min(...rows) / ratio,
+        bottom: Math.max(...rows) / ratio,
+        w: canvas.clientWidth,
+        h: canvas.clientHeight,
+      };
     });
   await settle();
   for (const width of [1440, 390]) {
@@ -105,6 +111,119 @@ try {
       .innerText()
       .then((t) => t.includes('B · Object')),
   );
+  await option('tube');
+  await option('floor');
+  await settle();
+  const panelPixels = () =>
+    page.locator('#scene').evaluate((canvas) => {
+      const ctx = canvas.getContext('2d'),
+        w = canvas.width,
+        h = canvas.height;
+      const pixels = ctx.getImageData(0, 0, w, h).data,
+        centers = [];
+      for (let id = 0; id < 3; id++) {
+        let gate = 0,
+          sum = 0,
+          body = 0;
+        for (let y = Math.floor(0.11 * h); y < h * 0.9; y++)
+          for (let x = Math.ceil((w * id) / 3); x < Math.floor((w * (id + 1)) / 3); x++) {
+            const j = (y * w + x) * 4,
+              r = pixels[j],
+              g = pixels[j + 1],
+              b = pixels[j + 2];
+            if (y > 0.411 * h && b > 225 && r < 60 && g < 155) {
+              gate++;
+              sum += y;
+            }
+            if (y < 0.266 * h && b > 105 && b < 190 && g - r >= 20 && b - g > 18) body++;
+          }
+        centers.push({ mid: sum / gate, body });
+      }
+      return centers;
+    });
+  for (const j of [0, 44, 145]) {
+    await seek(j);
+    const centers = await panelPixels();
+    for (const { mid, body } of centers) {
+      assert.ok(Math.abs(mid - centers[0].mid) < 2, 'Blue openings must align within two pixels');
+      if (!j) assert.ok(body > 50, 'Tube is visible in all three panels at startup');
+    }
+  }
+  console.log('Floor launch has three initial bodies and aligned blue exits in all sampled frames');
+  await page.locator('#scene').click({ position: { x: 35, y: 45 } });
+  assert.equal(await page.locator('#compare').getAttribute('aria-pressed'), 'false');
+  assert.equal(await page.locator('#timeline').inputValue(), '145');
+  await option('B');
+  await option('sensor');
+  await option('press');
+  await settle();
+  await seek(31);
+  const mass = await page.locator('#scene').evaluate((canvas) => {
+    const { width: w, height: h } = canvas;
+    const data = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+    const sides = [0, 0];
+    for (let i = 0; i < w * h; i++) {
+      const r = data[i * 4],
+        g = data[i * 4 + 1],
+        b = data[i * 4 + 2];
+      if (r > 240 && g > 155 && g < 180 && b > 42 && b < 80) sides[Number(i % w > w * 0.433)]++;
+    }
+    return sides;
+  });
+  assert.ok(
+    mass.every((n) => n > 45),
+    'Cell proof masses occur on both sides of the openings',
+  );
+  assert.match(await page.innerText('#metrics'), /Mass through/);
+  await click('first');
+  await page.waitForFunction(() => +document.querySelector('#timeline').value < 20);
+  await click('last');
+  await page.waitForFunction(() => +document.querySelector('#timeline').value > 45);
+  await option('A');
+  await settle();
+  await seek(44);
+  const squares = page.locator('#meters .heatSquare');
+  assert.equal(await squares.count(), 8);
+  const colors = await squares.evaluateAll(
+    (els) => new Set(els.map((el) => el.style.background)).size,
+  );
+  assert.ok(colors > 1);
+  await squares.nth(3).click();
+  await page.waitForFunction(() =>
+    document.querySelector('#analysisTitle').textContent.includes('Sensor 4'),
+  );
+  assert.ok(await page.locator('#cellDetail').isVisible());
+  await page.click('.meterHead button');
+  assert.equal(await page.innerText('.meterHead button'), 'Peak');
+  await click('theme');
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+  await click('compare');
+  await settle();
+  assert.equal(await squares.count(), 24);
+  await page.setViewportSize({ width: 375, height: 900 });
+  await page.waitForTimeout(100);
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
+  await page.setViewportSize({ width: 1440, height: 1120 });
+  await option('B');
+  await click('theme');
+  console.log('Live per-cell heat, peak hold, selection, theme and 24 squares passed');
+  await option('moon');
+  await settle();
+  await seek(133);
+  assert.equal(await page.innerText('#blueVelocity'), '552.3 m/s');
+  assert.notEqual(await page.innerText('#earthView'), await page.innerText('#moonView'));
+  await click('orbitEnabled');
+  await settle();
+  await seek(133);
+  assert.equal(await page.innerText('#blueVelocity'), '0 m/s');
+  assert.equal(await page.innerText('#earthView'), await page.innerText('#moonView'));
+  await click('editOrbit');
+  await page.locator('#edit-orbitalMotion').check();
+  await page.locator('#edit-earthSpin').fill('0');
+  await page.click('#editor button[type=submit]');
+  await settle();
+  assert.equal(await page.innerText('#blueVelocity'), '1,017.4 m/s');
+  console.log('Sensor split, nose/tail navigation, and Moon velocity controls passed');
   await option('C');
   await option('floor');
   await option('sensor');

@@ -1,435 +1,504 @@
-import { geometry, plan } from './geometry.js';
+import { geometry } from './geometry.js';
 
-// A canvas pixel represents a CSS pixel, also on high-density displays.
+import { layout, envelope } from './camera.js';
+import { brush, stick, lunarScene } from './art.js';
+export { layout } from './camera.js';
+
+const isNight = () => document.documentElement.dataset.theme === 'dark';
 export function surface(canvas) {
   const w = canvas.clientWidth,
     h = canvas.clientHeight;
-  const density = Math.min(2, window.devicePixelRatio || 1);
+  const density = Math.min(
+    2.5,
+    Math.max(canvas.id === 'scene' ? 2 : 1, window.devicePixelRatio || 1),
+  );
   if (canvas.width !== Math.round(w * density) || canvas.height !== Math.round(h * density)) {
     canvas.width = Math.round(w * density);
     canvas.height = Math.round(h * density);
   }
   const ctx = canvas.getContext('2d');
-  ctx.setTransform(density, 0, 0, density, 0, 0);
+  ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
   ctx.clearRect(0, 0, w, h);
   return { ctx, w, h };
 }
 
-export function layout(p, w, h, comparison = false) {
-  const a = geometry(p),
-    small = w < 600,
-    L = p.size;
-  const divider = w * 0.433,
-    baseline = h * 0.816;
-  const k = Math.min((divider * 0.635) / L, (h * 0.55) / (L + p.gap)) * p.zoom;
-  const time = plan(p).duration;
-  const mobile = small && comparison;
-  const start = comparison ? 0 : divider;
-  const width = comparison ? w / 3 : w - divider;
-  const pad = small ? 32 : 42;
-  const depth = p.scene === 'plate' ? p.stop : Math.max(L, Math.min(3 * L, time * p.speed - p.gap));
-  const back = p.scene === 'floor' && p.rule === 'A';
-  const tangent = L * 0.8 + Math.abs(p.slide) * time * 0.5;
-  const far = back ? L * 0.5 : depth,
-    near = back ? -depth : -L * 0.08;
-  const span = far - near;
-  const sx = 2 * tangent * a.sin + span * a.cos,
-    sy = 2 * tangent * a.cos + span * a.sin;
-  const q = Math.min((0.9 * width) / sx, ((h - 2 * pad) * 0.94) / sy) * p.zoom;
-  const source = (x, z, t) => {
-    const [right, up] = a.source(x, z, t);
-    const origin = p.scene === 'floor' ? h * 0.19 : baseline;
-    return [divider * 0.5 + right * k, origin - up * k];
+function paintEntry(b, view, p, t, finished) {
+  const { c, box, ramp, rail, poly, bolt, line, grid, arrow, text } = b;
+  const { sourceBox: rect, source, k, baseline, compact, rows, stacked } = view;
+  const [x, y] = source(0, 0, t),
+    L = k * p.size,
+    half = Math.min(rect.w * 0.437, L * 0.74);
+  const thick = Math.min(18, Math.max(6, L * 0.087));
+  const floor = p.scene === 'floor',
+    moon = p.scene === 'moon';
+  b.clip(rect);
+  if (p.grid) grid(rect, compact ? 18 : 24);
+  else box(rect.x, rect.y, rect.w, rect.h, isNight() ? '#11171e' : '#f7f9fb');
+  const plinth = (py) => {
+    const H = rect.y + rect.h - py;
+    if (H <= 0) return;
+    box(
+      x - half * 0.28,
+      py,
+      half * 0.56,
+      H,
+      ramp(
+        x - half * 0.28,
+        0,
+        x + half * 0.28,
+        0,
+        '#5d7083',
+        '#c2cbd5',
+        '#ebf1f6',
+        '#a8b7c8',
+        '#536579',
+      ),
+      0,
+      '#27394f',
+    );
+    box(
+      x - half * 0.28,
+      py,
+      half * 0.56,
+      thick * 1.75,
+      ramp(0, py, 0, py + thick * 1.75, '#031c37a8', '#001c3100'),
+    );
+    box(
+      x - half,
+      py,
+      2 * half,
+      thick * 1.18,
+      ramp(0, py, 0, py + thick, '#63768d', '#364860', '#1c2e44'),
+      thick * 0.18,
+      '#17273a',
+    );
+    line(x - half + 1, py + 2, x + half - 1, py + 2, '#acbed4', 1.3);
+    for (const d of [-1, 1]) {
+      bolt(x + d * half * 0.9, py + 0.6 * thick, thick * 0.21);
+      for (let i = 0; i < 4; i++)
+        line(
+          x + d * half * (0.55 + i * 0.065),
+          py + thick * 0.9,
+          x + d * half * (0.59 + i * 0.065),
+          py + thick * 0.36,
+          '#98aec24a',
+          1.5,
+        );
+    }
   };
-  const dest = (x, z, t) => {
-    const [right, up] = a.destination(x, z, t);
-    const along = p.slide * time * 0.5;
-    return [
-      start + width * 0.5 + q * (right - (far + near) * 0.5 * a.cos - along * a.sin),
-      h * (mobile ? 0.53 : 0.512) - q * (up - (far + near) * 0.5 * a.sin + along * a.cos),
-    ];
-  };
-  return { source, dest, k, q, divider, width, start, small };
-}
-
-function painter(ctx) {
-  function box(x, y, w, h, fill, r = 0, border) {
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, r);
-    ctx.fillStyle = fill;
-    ctx.fill();
-    if (border) {
-      ctx.strokeStyle = border;
-      ctx.lineWidth = 1;
-      ctx.stroke();
+  if (!floor) plinth(baseline);
+  else {
+    const bottom = rect.y + rect.h;
+    box(
+      0,
+      y,
+      rect.w,
+      Math.max(0, bottom - y),
+      isNight() ? '#24303d' : ramp(0, y, 0, bottom, '#c6d2df', '#e6edf5'),
+    );
+    line(0, y, rect.w, y, '#7e93aa', 1.5);
+    for (let i = -8; i < rect.w; i += 11) line(i, y + 8, i + 8, y, '#8097b15c', 1.2);
+  }
+  if (!moon && !floor) {
+    const top = rect.y + (rows || stacked ? 0 : compact ? 31 : 36);
+    const width = half * 0.26,
+      cap = Math.max(0, Math.min(L * 0.29, y - top - thick * 1.28));
+    box(
+      x - width * 0.5,
+      rect.y,
+      width,
+      y - rect.y,
+      ramp(
+        x - width * 0.5,
+        0,
+        x + width * 0.5,
+        0,
+        '#536577',
+        '#bdc8d6',
+        '#fbfdff',
+        '#97a7bc',
+        '#56697e',
+      ),
+      0,
+      '#22364a',
+    );
+    if (cap > 1) {
+      box(
+        x - width,
+        top,
+        width * 2,
+        cap,
+        ramp(x - width, 0, x + width, 0, '#8f2f24', '#da513a', '#c53b28', '#8a2923'),
+        3,
+        '#74281a',
+      );
+      line(x - width * 0.6, top + 1, x - width * 0.6, top + cap - 1, '#ffab815b', 2.2);
+      box(x - width * 0.74, top + cap - 2, width * 1.48, 4, '#394b60', 1);
+    }
+    box(
+      x - half + 3,
+      y - thick * 1.35,
+      2 * half - 6,
+      thick * 0.67,
+      ramp(0, y - thick * 1.35, 0, y - thick * 0.68, '#fafcff', '#95a8bc'),
+      2,
+      '#445770',
+    );
+  }
+  if (moon) {
+    const dist = baseline - y;
+    for (let j = 0; j < 38; j++) {
+      const f = (j * 0.618 + (t * p.speed * k) / dist) % 1;
+      const sx = x + Math.sin(j * 59) * half * (1.22 - f * 0.33);
+      const sy = baseline - dist * f;
+      line(
+        sx,
+        sy,
+        sx + (x - sx) * 0.03,
+        Math.max(y, sy - dist * 0.11),
+        '#59a4ce7a',
+        compact ? 0.7 : 1.2,
+      );
     }
   }
-  function line(x, y, X, Y, color, width = 1) {
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(X, Y);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.stroke();
+  if (p.arrows && !finished && (moon || floor || y < baseline - 0.001)) {
+    const ax = x + (floor || moon ? -1 : 1) * half * 0.77;
+    const ay = floor ? y - L - p.gap * k : moon ? baseline - L * 0.34 : y - thick * 2.25 - L * 0.26;
+    const dy = (moon ? -1 : 1) * L * 0.24;
+    if (ay > rect.y + 5) arrow(ax, ay, 0, dy, isNight() ? '#93b2cb' : '#344e69');
+    if (!compact && ay > rect.y + 28)
+      text(
+        p.speed + ' m/s',
+        ax + (floor || moon ? -9 : 10),
+        ay + dy * 0.4,
+        11,
+        isNight() ? '#bcd1e3' : '#374e68',
+        600,
+        floor || moon ? 'right' : 'left',
+      );
   }
-  function polygon(points, fill) {
-    ctx.beginPath();
-    for (const [x, y] of points) ctx.lineTo(x, y);
-    ctx.closePath();
-    ctx.fillStyle = fill;
-    ctx.fill();
-  }
-  function dot(x, y, r, color) {
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = color;
-    ctx.fill();
-  }
-  function text(str, x, y, size = 12, color = '#4c6078', weight = 600, align = 'left') {
-    ctx.font = weight + ' ' + size + 'px system-ui,sans-serif';
-    ctx.fillStyle = color;
-    ctx.textAlign = align;
-    ctx.textBaseline = 'middle';
-    ctx.fillText(str, x, y);
-  }
-  function arrow(x, y, dx, dy, color) {
-    const len = Math.hypot(dx, dy);
-    if (len < 2) return;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(Math.atan2(dy, dx));
-    line(0, 0, len - 5, 0, color, 1.7);
-    polygon(
+  c.translate(x, y);
+  if (!floor) c.rotate(Math.PI);
+  rail(half, thick, p.orange);
+  c.restore();
+  return () => {
+    b.clip(rect);
+    c.translate(x, y);
+    if (!floor) c.rotate(Math.PI);
+    rail(half, thick, p.orange, true);
+    c.restore();
+  };
+}
+
+function paintExit(b, view, p, t) {
+  const { c, box, ramp, poly, rail, grid, bolt, line, arrow } = b;
+  const { dest, exitBox: rect, q, compact } = view;
+  const [x, y] = dest(0, 0, t),
+    rot = Math.PI / 2 - (p.angle * Math.PI) / 180;
+  const half = 0.75 * p.size * q,
+    thick = Math.min(17, Math.max(5, half * 0.12));
+  const moon = p.scene === 'moon';
+  b.clip(rect);
+  if (moon) lunarScene(b, rect, p.angle === 90 ? y + 2 : 0);
+  else if (p.grid) grid(rect, compact ? 18 : 24);
+  else box(rect.x, rect.y, rect.w, rect.h, isNight() ? '#11171e' : '#f7f9fb');
+  if (!moon && !p.slide && p.scene !== 'floor' && p.angle > 8 && p.angle < 85) {
+    const left = x - half * Math.cos(rot),
+      right = x + half * Math.cos(rot);
+    const top = y - half * Math.sin(rot),
+      bottom = y + half * Math.sin(rot);
+    const inset = Math.min(half * 0.23, 10);
+    poly(
       [
-        [len, 0],
-        [len - 8, -4],
-        [len - 8, 4],
+        [left - inset, top + inset],
+        [left, top],
+        [right, bottom],
+        [right, bottom + inset],
+        [left - inset, bottom + inset],
       ],
-      color,
+      isNight()
+        ? ramp(left, top, left, bottom, '#344354', '#233140', '#1d2733')
+        : ramp(left, top, left, bottom, '#c2cfdd', '#e3eaf2', '#aabccf'),
     );
-    ctx.restore();
+    box(left - inset, bottom + inset - 2, right - left + inset, 3, '#697f97', 1);
+    if (half > 36) {
+      line(left, top + inset * 1.7, left, bottom, '#f6f9fd', 1.4);
+      bolt(left - inset * 0.15, bottom, 2.1);
+      for (let j = 0; j < 4; j++)
+        line(
+          left + half * 0.2 + 5 * j,
+          bottom - 4,
+          left + half * 0.2 + 5 * j,
+          bottom - 10,
+          '#8b9eb2',
+          2,
+        );
+    }
   }
-  return { box, line, polygon, dot, text, arrow };
+  c.translate(x, y);
+  c.rotate(rot);
+  rail(half, thick, p.blue);
+  if (p.slide && p.arrows)
+    arrow(
+      -Math.sign(p.slide) * 15,
+      thick + 8,
+      Math.sign(p.slide) * 30,
+      0,
+      moon ? 'white' : '#283f55',
+    );
+  if (p.scene === 'plate') {
+    const d = Math.max(p.stop, p.object === 'sensor' ? p.size : 0) * q;
+    box(-half, -d - thick, 2 * half, thick, ramp(0, -d, 0, -d - thick, '#101d30', '#475774'), 2);
+    for (let j = -half + 2; j < half - thick; j += thick)
+      poly(
+        [
+          [j, -d - thick + 1],
+          [j + thick * 0.45, -d - thick + 1],
+          [j + thick, -d - 1],
+          [j + thick * 0.55, -d - 1],
+        ],
+        '#ffc534',
+      );
+  }
+  c.restore();
+  return () => {
+    b.clip(rect);
+    c.translate(x, y);
+    c.rotate(rot);
+    rail(half, thick, p.blue, true);
+    c.restore();
+  };
 }
 
 function palette(p) {
   const rgb = (hex) => [1, 3, 5].map((k) => Number.parseInt(hex.slice(k, k + 2), 16));
-  const colors = [rgb(p.cool), [241, 175, 55], rgb(p.hot)];
-  return Array.from({ length: 101 }, (_, i) => {
-    const j = i >= 50 ? 1 : 0;
+  const colors = [
+    rgb(isNight() && p.cool === '#416483' ? '#91b4d2' : p.cool),
+    [247, 175, 49],
+    rgb(p.hot),
+  ];
+  return Array.from({ length: 81 }, (_, i) => {
+    const j = i >= 40 ? 1 : 0;
     return (
       'rgb(' +
-      colors[j].map((a, k) => Math.round(a + (colors[j + 1][k] - a) * (i / 50 - j))).join(',') +
+      colors[j].map((a, k) => Math.round(a + (colors[j + 1][k] - a) * (i / 40 - j))).join(',') +
       ')'
     );
   });
 }
 
+function material(b, view, p, f, right, colors, hits, selection) {
+  const { c, line } = b;
+  const rect = right ? view.exitBox : view.sourceBox;
+  const scale = right ? view.q : view.k,
+    project = right ? view.dest : view.source;
+  const pitch = (p.size * scale) / p.resolution;
+  b.clip(rect);
+  if (p.object === 'sensor') {
+    stick(b, p, f, right, project, scale, hits, selection, !hits);
+    c.restore();
+    return;
+  }
+  const sand = p.object === 'sand',
+    dark = (p.scene === 'moon' && right) || isNight();
+  const grain = ['#d99432', '#b8741a', '#e3ae58', '#ae6c24', '#f3be67', '#c88934', '#e5ad61'];
+  const r = Math.max(0.19, (pitch * p.radius) / 200);
+  // Bucket by tint and fill a single path per shade. Overlapping particles
+  // retain their coverage even at fractional pixel spacing.
+  const buckets = [];
+  let marker = null;
+  for (let i = 0; i < f.data.length; i += 4) {
+    if (!!f.data[i + 3] !== right) continue;
+    const [x, y] = project(f.data[i], f.data[i + 1], f.t);
+    if (x < rect.x - r || x > rect.x + rect.w + r || y < rect.y - r || y > rect.y + rect.h + r)
+      continue;
+    const level = sand
+      ? ((i * 7919) ^ (i >> 4)) % grain.length
+      : p.heat
+        ? Math.min(80, Math.round((f.data[i + 2] * 8000) / p.scale))
+        : 0;
+    (buckets[level] ??= []).push(x, y);
+    if (hits) hits.push(x, y, i / 4);
+    if (i / 4 === selection) marker = [x, y];
+  }
+  function disks(list, size, offset = 0) {
+    c.beginPath();
+    for (let j = 0; j < list.length; j += 2) {
+      c.moveTo(list[j] + size, list[j + 1] + offset);
+      c.arc(list[j], list[j + 1] + offset, size, 0, Math.PI * 2);
+    }
+    c.fill();
+  }
+  // A low-opacity underlayer keeps the silhouette continuous when zoomed out.
+  if (!sand && p.radius > 77) {
+    c.fillStyle = dark ? '#a6ccebaf' : '#24384e72';
+    for (const list of buckets) if (list) disks(list, r * 1.32);
+  }
+  buckets.forEach((list, level) => {
+    c.fillStyle = sand ? grain[level] : !isNight() && dark && level < 2 ? '#c7e2ff' : colors[level];
+    disks(list, r);
+    if (r > 1.85) {
+      c.fillStyle = '#ffffff50';
+      disks(list, r * 0.38, -r * 0.37);
+    }
+  });
+  if (marker) {
+    c.beginPath();
+    c.arc(...marker, r + 5, 0, Math.PI * 2);
+    c.lineWidth = 4;
+    c.strokeStyle = 'white';
+    c.stroke();
+    c.lineWidth = 2.4;
+    c.strokeStyle = '#008269';
+    c.stroke();
+  }
+  c.restore();
+}
+
+function pathHistory(b, view, p, run, i) {
+  if (!p.trails || i < 1) return;
+  const { c } = b;
+  b.clip(view.exitBox);
+  c.beginPath();
+  for (let j = 0; j <= i; j++) {
+    const v = envelope(p, run.frames[j]).center;
+    if (v) c.lineTo(...view.project(...v));
+  }
+  c.strokeStyle = p.scene === 'moon' ? '#b3e4ffbd' : '#3a76cd97';
+  c.lineWidth = 1.6;
+  c.setLineDash([3, 4]);
+  c.stroke();
+  c.restore();
+}
+
 export function renderScene(canvas, p, runs, index, compare, selection) {
-  const { ctx, w, h } = surface(canvas),
-    { box, line, polygon, dot, text, arrow } = painter(ctx);
-  const { small, divider } = layout(p, w, h, compare);
-  const rim = small ? 10 : 18,
-    font = small ? 10 : 12;
-  const ink = '#233955',
-    cloud = '#c4d2e2',
-    steel = '#495d77';
-  const colors = palette(p),
-    hits = [];
-  box(0, 0, w, h, '#f8fafd');
-  if (p.grid) {
-    const spacing = small ? 17 : 24;
-    for (let j = spacing / 2; j < h; j += spacing)
-      for (let i = spacing / 2; i < w; i += spacing) dot(i, j, 0.75, '#d4deeb');
-  }
-  function badge(x, label, color, light = false) {
-    dot(x + 4, 21, 4, color);
-    text(label, x + 15, 21, font, light ? '#e9f2ff' : ink, 650);
-  }
-  function portal(half, color) {
-    box(-half - 4, 0, 2 * half + 8, 10, ink, 3);
-    box(-half, 1, half * 2, 4, steel, 2);
-    ctx.save();
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 8;
-    box(-half, -3, half * 2, 6, color, 3);
-    ctx.restore();
-    box(-half + 3, -1, half * 2 - 6, 1.5, '#ffffffa8', 1);
-  }
-  function entrance(view, t) {
-    const { source, k } = view;
-    const [cx, py] = source(0, 0, t),
-      foot = h * 0.816;
-    const L = p.size * k,
-      half = Math.min(divider * 0.44, 0.744 * L);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, divider, h);
-    ctx.clip();
-    const floor = p.scene === 'floor',
-      moon = p.scene === 'moon';
-    if (!floor) {
-      box(cx - L * 0.2, foot, L * 0.4, h - foot, cloud, 0, steel);
-      box(cx - L * 0.15, foot, L * 0.06, h - foot, '#e5edf6');
-      box(cx - half, foot, half * 2, Math.max(12, L * 0.095), steel, 3, ink);
-      line(cx - half + 3, foot + 4, cx + half - 3, foot + 4, '#a5b9d0', 2);
-      for (const d of [-1, 1]) dot(cx + d * (half - 9), foot + 9, 2, '#233851');
-    }
-    if (moon) {
-      for (let i = 0; i < 44; i++) {
-        const x = cx + Math.sin(23 * i) * half;
-        const y = foot - ((i * 39 + p.speed * t * k) % (foot - py));
-        line(x, y, x, Math.max(py, y - 13), '#90bbdf', 1.3);
-      }
-      if (p.arrows) arrow(cx - half - 6, foot - L * 0.21, 0, -L * 0.24, steel);
-    } else if (!floor) {
-      const top = small ? 34 : 40;
-      const rw = L * 0.15;
-      box(cx - rw * 0.5, top, rw, Math.max(0, py - top - 8), '#93a7c2', 2, ink);
-      box(cx - rw * 0.31, top, rw * 0.24, Math.max(0, py - top - 9), '#e3edf7');
-      const cap = Math.min(h * 0.097, py - top - 17);
-      if (cap > 4) {
-        box(cx - rw, top, rw * 2, cap, '#ad392f', 4, '#792d29');
-        box(cx - rw * 0.72, top + 3, rw * 0.2, cap - 6, '#d46755', 1);
-      }
-      box(cx - half - 4, py - 17, 2 * half + 8, 10, '#bacadd', 2, ink);
-      if (p.arrows && py < foot - 0.01) {
-        const ax = cx + half * 0.77,
-          ay = Math.max(36, py - h * 0.184);
-        arrow(ax, ay, 0, h * 0.09, ink);
-        if (!small) text(p.speed + ' m/s', ax - 9, ay + 9, 11, ink, 600, 'right');
-      }
-    } else if (p.arrows) arrow(cx - half, py - L - p.gap * k, 0, L * 0.28, steel);
-    ctx.translate(cx, py);
-    if (!floor) ctx.rotate(Math.PI);
-    portal(half, p.orange);
-    ctx.restore();
-    badge(rim, moon ? 'Air stream' : floor ? 'Floor' : 'Entrance', p.orange);
-  }
-  function exitSide(view, config, F) {
-    const { dest, q } = view,
-      t = F.t;
-    const [cx, cy] = dest(0, 0, t),
-      angle = (config.angle * Math.PI) / 180;
-    const half = p.size * q * 0.75,
-      moon = p.scene === 'moon';
-    if (moon) {
-      box(view.start, 0, view.width, h, '#101e34');
-      for (let i = 0; i < 115; i++)
-        dot(
-          view.start + (view.width * ((i * 67) % 127)) / 127,
-          (((i * 59) % 119) / 119) * h,
-          0.45 + (i % 5) * 0.16,
-          '#b6d0ed',
-        );
-      const ex = view.start + view.width * 0.855,
-        ey = h * 0.18,
-        r = Math.min(view.width * 0.085, 30);
-      dot(ex, ey, r, '#77c0f6');
-      dot(ex + r * 0.22, ey - r * 0.13, r * 0.88, '#2560a8');
-      polygon(
-        [
-          [ex - r * 0.87, ey - r * 0.15],
-          [ex - r * 0.35, ey - r * 0.8],
-          [ex + r * 0.14, ey - r * 0.46],
-          [ex - r * 0.17, ey],
-          [ex - r * 0.26, ey + r * 0.52],
-        ],
-        '#9bd8cc',
-      );
-      if (p.angle === 90) {
-        const base = cy + 7;
-        polygon(
-          [
-            [view.start, base - 2],
-            [cx - half, base],
-            [cx + half, base],
-            [view.start + view.width, base - 12],
-            [view.start + view.width, h],
-            [view.start, h],
-          ],
-          '#8798af',
-        );
-        for (let i = 0; i < 14; i++)
-          box(
-            view.start + (((i * 37) % 101) / 101) * view.width,
-            base + 9 + ((i * 21) % 51),
-            16 + i,
-            4,
-            '#657991',
-            3,
-          );
-      }
-    }
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(Math.PI / 2 - angle);
-    if (
-      !moon &&
-      !p.slide &&
-      p.angle > 4 &&
-      p.angle < 87 &&
-      !(p.rule === 'A' && p.scene === 'floor')
-    ) {
-      const up = Math.sin(angle),
-        across = Math.cos(angle);
-      polygon(
-        [
-          [-half, 5],
-          [half, 5],
-          [half - 2 * half * across * across, 5 + 2 * half * across * up],
-        ],
-        '#d9e3ef',
-      );
-    }
-    portal(half, p.blue);
-    if (p.slide && p.arrows)
-      arrow(-Math.sign(p.slide) * 17, 20, Math.sign(p.slide) * 34, 0, moon ? 'white' : ink);
-    if (p.scene === 'plate') {
-      const distance = Math.max(p.stop, p.object === 'sensor' ? p.size / 2 : 0) * q;
-      box(-half, -distance - 12, half * 2, 12, ink, 1);
-      for (let x = -half + 2; x < half - 9; x += 13)
-        polygon(
-          [
-            [x, -distance - 11],
-            [x + 5, -distance - 11],
-            [x + 10, -distance - 1],
-            [x + 5, -distance - 1],
-          ],
-          '#ffb641',
-        );
-    }
-    if (p.arrows && F.total && Math.abs(F.normal) > 1 && !compare) {
-      const length = Math.min(45, (Math.abs(F.normal) / p.speed) * 36);
-      arrow(-half + 2, -12, 0, -Math.sign(F.normal) * length, moon ? 'white' : ink);
-    }
-    ctx.restore();
-  }
-  function sensor(x, y, len, rotation, disp) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(rotation);
-    const d = (disp * len) / p.size,
-      b = len * 0.165;
-    box(-len / 2, -b, len, b * 2, '#adc3db', 4, ink);
-    box(-len * 0.46, -b * 0.74, len * 0.92, b * 1.48, '#f6fbff', 2);
-    line(0, -b, 0, b, '#139578', 2);
-    for (const s of [-1, 1]) {
-      const start = s * len * 0.45,
-        end = d + s * 0.058 * len;
-      ctx.beginPath();
-      ctx.moveTo(start, 0);
-      for (let j = 1; j < 17; j++)
-        ctx.lineTo(start + ((end - start) * j) / 17, ((j % 2) - 0.5) * b * 0.74);
-      ctx.lineTo(end, 0);
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-    }
-    box(d - len * 0.058, -b * 0.62, len * 0.116, b * 1.24, '#ff9234', 2, '#a55319');
-    ctx.restore();
-  }
+  const { ctx: c, w, h } = surface(canvas);
+  const b = brush(c),
+    { text, box, line, dot, scaleMark } = b;
   const ids = compare ? ['A', 'B', 'C'] : [p.rule];
+  const frames = ids.map((k) => runs[k].frames[index]);
+  const view = layout(p, w, h, compare, frames);
+  const { panelW: W, panelH: H, sourceBox: S, exitBox: E, rows, stacked, compact } = view;
+  const colors = palette(p),
+    hits = [],
+    moon = p.scene === 'moon';
+  const labels = { A: 'Platform', B: 'Object', C: 'Blue exit' },
+    ink = isNight() ? '#d9e3ee' : '#1e354f';
+  const pad = compact ? 10 : 17;
+  const speed = (f) => (moon ? f.localSpeed : f.speed);
+  function tag(x, label, color, dark) {
+    dot(x + 4, 20, 4, color);
+    text(label, x + 15, 20, compact ? 10 : 12, dark ? '#eef6ff' : ink, 670);
+  }
+  box(0, 0, w, h, isNight() ? '#1b222b' : 'white');
   ids.forEach((id, j) => {
-    const config = { ...p, rule: id },
-      view = layout(config, w, h, compare);
-    const { source, dest, width, start, k, q } = view;
-    const run = runs[id],
-      f = run?.frames[index] || run?.frames[0];
-    if (!f) return;
-    ctx.save();
-    ctx.translate(j * width, 0);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(start, 0, width, h);
-    ctx.clip();
-    exitSide(view, config, f);
-    ctx.restore();
-    if (!compare) entrance(view, f.t);
-    const pitch = p.size / p.resolution;
-    let selectedPoint;
-    for (let i = 0; i < f.data.length; i += 4) {
-      const right = f.data[i + 3] === 1;
-      if (!right && compare) continue;
-      const scale = right ? q : k;
-      const [x, y] = (right ? dest : source)(f.data[i], f.data[i + 1], f.t);
-      if (x < (right ? start : 0) || x > (right ? start + width : divider) || y < 0 || y > h)
-        continue;
-      const r = Math.max(0.4, (scale * pitch * p.radius) / 200);
-      if (p.object === 'sensor') {
-        sensor(
-          x,
-          y,
-          p.size * scale,
-          right ? (-p.angle * Math.PI) / 180 : p.scene === 'floor' ? Math.PI / 2 : -Math.PI / 2,
-          f.offset,
-        );
-      } else {
-        const level = p.heat ? Math.min(100, Math.round((f.data[i + 2] * 10000) / p.scale)) : 0;
-        const shade =
-          p.object === 'sand'
-            ? ['#c1873f', '#a7672c', '#e9ab46', '#d99833'][(i / 4) % 4]
-            : right && p.scene === 'moon' && level === 0
-              ? '#acdbff'
-              : colors[level];
-        dot(x, y, r, shade);
-        if (!compare) hits.push(x, y, i / 4);
-        if (i / 4 === selection) selectedPoint = [x, y, r];
-      }
+    const f = frames[j];
+    c.save();
+    c.translate(rows ? 0 : j * W, rows ? j * H : 0);
+    b.clip({ x: 0, y: 0, w: W, h: H });
+    const entryFront = paintEntry(b, view, p, f.t, f.fraction === 1);
+    const exitFront = paintExit(b, view, p, f.t);
+    pathHistory(b, view, p, runs[id], index);
+    if (f.fraction < 1) material(b, view, p, f, false, colors, compare ? null : hits, selection);
+    if (f.fraction > 0) material(b, view, p, f, true, colors, compare ? null : hits, selection);
+    if (p.arrows && p.object !== 'sensor' && f.fraction && f.localSpeed > 1) {
+      const center = envelope(p, f).center,
+        [cx, cy] = view.project(...center);
+      const ax = geometry(p);
+      const dx = (f.tangent * ax.sin + f.normal * ax.cos) / f.localSpeed;
+      const dy = (f.tangent * ax.cos - f.normal * ax.sin) / f.localSpeed;
+      const len = Math.min(compact ? 28 : 43, Math.max(14, (35 * f.localSpeed) / p.speed));
+      b.clip(view.exitBox);
+      c.save();
+      c.translate(cx, cy);
+      c.rotate(Math.atan2(dy, dx));
+      c.shadowColor = '#1f3446';
+      c.shadowBlur = 2;
+      line(0, 0, len - 4, 0, 'white', 4);
+      b.poly(
+        [
+          [len + 2, 0],
+          [len - 9, -5],
+          [len - 9, 5],
+        ],
+        'white',
+      );
+      c.shadowBlur = 0;
+      b.arrow(0, 0, len, 0, '#0c263e');
+      dot(0, 0, 3.5, 'white');
+      dot(0, 0, 2, '#0c263e');
+      c.restore();
+      c.restore();
     }
-    if (selectedPoint) {
-      const [x, y, r] = selectedPoint;
-      ctx.beginPath();
-      ctx.arc(x, y, r + 5, 0, Math.PI * 2);
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = 'white';
-      ctx.stroke();
-      ctx.lineWidth = 2.4;
-      ctx.strokeStyle = '#008269';
-      ctx.stroke();
-    }
+    entryFront();
+    exitFront();
+    if (stacked) line(0, E.y, W, E.y, isNight() ? '#344354' : '#cbd7e3');
+    else line(E.x, E.y, E.x, E.y + E.h, isNight() ? '#344354' : '#cad8e7');
+    const status =
+      f.fraction === 1
+        ? '100%'
+        : f.fraction === 0
+          ? '0%'
+          : Math.max(1, Math.min(99, Math.round(f.fraction * 100))) + '%';
     if (compare) {
-      const name = small
-        ? id
-        : [id, '·', { A: 'Platform', B: 'Object', C: 'Blue exit' }[id]].join(' ');
-      badge(rim, name, ['#148775', '#2363df', '#935aca'][j], p.scene === 'moon');
-      const count = f.data.length / 4;
-      if (!f.total)
+      const color = ['#067c69', '#145ce0', '#8549bf'][j],
+        y = rows ? 14 : 19;
+      box(9, y - 10, 20, 20, color, 5);
+      text(id, 19, y, 12, 'white', 740, 'center');
+      text(labels[id], 36, y, rows ? 12 : 13, ink, 670);
+      if (rows)
         text(
-          'Waiting',
-          width / 2,
-          h * 0.32,
-          font,
-          p.scene === 'moon' ? '#cbd8ed' : steel,
-          500,
+          status + ' through',
+          W * 0.52,
+          y,
+          11,
+          isNight() ? '#adbfce' : '#516884',
+          550,
           'center',
         );
-      box(6, h - 34, width - 12, 26, '#ffffffed', 5);
+      else
+        text(status + ' through', W - 12, y, 11, isNight() ? '#adbfce' : '#516884', 550, 'right');
       text(
-        f.total ? f.speed.toFixed(1) + ' m/s' : '0 / ' + count,
-        width / 2,
-        h - 21,
-        font,
+        f.fraction > 0 ? speed(f).toFixed(1) + ' m/s' : 'Approaching',
+        rows ? W - 12 : W / 2,
+        rows ? y : H - 18,
+        rows ? 11 : 14,
         ink,
-        650,
-        'center',
+        680,
+        rows ? 'right' : 'center',
       );
+      if (stacked) line(W - 0.5, 0, W - 0.5, H, isNight() ? '#344354' : '#ccd8e5');
+      if (rows) line(0, H - 1, W, H - 1, isNight() ? '#344354' : '#ccd8e5');
+      line(0, H - 2, W * f.fraction, H - 2, color, 2.5);
     } else {
-      badge(
-        start + rim,
-        p.scene === 'moon' ? 'Moon · ' + p.angle + '°' : 'Exit · ' + p.angle + '°',
-        p.blue,
-        p.scene === 'moon',
-      );
-      const label =
+      tag(pad, moon ? 'Earth' : p.scene === 'floor' ? 'Floor launch' : 'Entrance', p.orange);
+      tag(E.x + pad, (moon ? 'Moon' : 'Exit') + ' · ' + p.angle + '°', p.blue, moon);
+      if (!compact && f.fraction > 0)
+        text(speed(f).toFixed(1) + ' m/s', W - 18, 20, 13, moon ? '#d2edff' : ink, 670, 'right');
+      const info =
         p.object === 'sensor'
-          ? 'Spring sensor'
+          ? p.cells + ' sensors'
           : (f.data.length / 4).toLocaleString('en-US') + ' particles';
-      text(label, rim, h - 17, font - 1, steel);
+      text(info, pad, H - 16, compact ? 10 : 11, isNight() ? '#adbfce' : '#435874');
+      if (!compact)
+        scaleMark(
+          view.q,
+          E.x + pad,
+          H - 19,
+          isNight() || (moon && !(p.angle === 90 && view.dest(0, 0, f.t)[1] < H - 32)),
+        );
+      text(
+        compact ? status : status + ' through',
+        S.w - pad,
+        20,
+        compact ? 10 : 11,
+        isNight() ? '#adbfce' : '#536881',
+        580,
+        'right',
+      );
     }
-    ctx.restore();
-    if (j > 0 || !compare)
-      line(compare ? j * width : divider, 0, compare ? j * width : divider, h, '#d5dfea');
+    c.restore();
+    c.restore();
   });
   return hits;
 }

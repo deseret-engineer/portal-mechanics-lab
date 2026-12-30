@@ -6,11 +6,22 @@ const flatten = (names) =>
     .map((name) =>
       read(name + '.js')
         .replace(/^import [^;]+;/gm, '')
+        .replace(/^export \{[^;]+;/gm, '')
         .replace(/^export /gm, ''),
     )
     .join('\n');
-const worker = flatten(['geometry', 'particles', 'engine', 'worker']);
-const app = flatten(['settings', 'geometry', 'drawing', 'insight', 'app']);
+const worker = flatten(['geometry', 'particles', 'sensor', 'engine', 'worker']);
+const app = flatten([
+  'settings',
+  'geometry',
+  'sensor',
+  'camera',
+  'art',
+  'drawing',
+  'insight',
+  'meters',
+  'app',
+]);
 const html = read('shell.html')
   .replace('<!--styles-->', () => '<style>\n' + read('style.css') + '</style>')
   .replace(

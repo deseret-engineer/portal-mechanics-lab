@@ -40,6 +40,7 @@
           <span>Particle simulator</span>
         </div>
         <nav aria-label="Project">
+          <button id="theme" title="Toggle dark mode" aria-label="Dark mode"></button>
           <button id="help" data-icon="help">How it works</button>
           <button id="load" data-icon="load">Load</button>
           <button id="save" data-icon="save">Save</button>
@@ -54,19 +55,32 @@
           <button id="compare" data-icon="compare" aria-pressed="false">Compare</button>
         </div>
         <p id="ruleNote"></p>
-        <div id="viewport">
-          <canvas
-            id="scene"
-            width="1100"
-            height="480"
-            aria-label="Particle experiment. Select a particle to follow it."
-          ></canvas>
-          <div class="stageTools">
-            <button id="zoomOut" title="Zoom out" aria-label="Zoom out" data-icon="minus"></button>
-            <button id="zoomHome" title="Fit view">Fit</button>
-            <button id="zoomIn" title="Zoom in" aria-label="Zoom in" data-icon="plus"></button>
+        <div id="window">
+          <div id="viewport">
+            <canvas
+              id="scene"
+              width="1100"
+              height="480"
+              aria-label="Particle experiment. Select a particle to follow it."
+            ></canvas>
+            <div class="stageTools">
+              <button
+                id="zoomOut"
+                title="Zoom out"
+                aria-label="Zoom out"
+                data-icon="minus"
+              ></button>
+              <button id="zoomHome" title="Fit view">Fit</button>
+              <button id="zoomIn" title="Zoom in" aria-label="Zoom in" data-icon="plus"></button>
+            </div>
+            <div id="progress" hidden></div>
           </div>
-          <div id="progress" hidden></div>
+          <section id="meters" aria-label="Acceleration by sensor" hidden></section>
+        </div>
+        <div id="moonBar" hidden>
+          <div><span>Blue relative to Earth</span><strong id="blueVelocity"></strong></div>
+          <div><span>Object from Earth</span><strong id="earthView"></strong></div>
+          <div><span>Object from Moon</span><strong id="moonView"></strong></div>
         </div>
         <div class="transport">
           <div class="player">
@@ -128,6 +142,12 @@
           <div id="scenarios" role="group" aria-label="Scenario"></div>
         </div>
         <div class="motion">
+          <div id="orbits" hidden>
+            <label>Earth–Moon motion <input id="orbitEnabled" type="checkbox" /></label>
+            <strong id="relative"></strong>
+            <div id="vector"></div>
+            <button id="editOrbit">Adjust velocities</button>
+          </div>
           <div id="basic"></div>
           <button id="advanced" data-icon="sliders">More settings</button>
         </div>
@@ -141,13 +161,13 @@
             <span><b>Sand on the Moon</b><small>B · Follow the air stream</small></span>
           </button>
           <button data-demo="sensor">
-            <span><b>Measure a sudden stop</b><small>C · See the spring oscillate</small></span>
+            <span><b>Sensor stick</b><small>C · Compare axial shocks</small></span>
           </button>
         </section>
       </aside>
       <section class="analysis card" aria-label="Experiment analysis">
         <div class="head">
-          <h2 id="analysisTitle">What’s happening?</h2>
+          <h2 id="analysisTitle">Measurements</h2>
           <button id="track" data-icon="target">Track a particle</button>
         </div>
         <p id="why"></p>
@@ -160,12 +180,21 @@
             <button id="first">First crossing</button><button id="last">Last crossing</button>
           </div>
         </div>
-        <canvas
-          id="graph"
-          width="980"
-          height="150"
-          aria-label="Click the graph to move through the run"
-        ></canvas>
+        <div id="plots">
+          <canvas
+            id="graph"
+            width="980"
+            height="150"
+            aria-label="Click the graph to move through the run"
+          ></canvas>
+          <canvas
+            id="cellDetail"
+            width="190"
+            height="140"
+            aria-label="Magnified accelerometer with spring nodes"
+            hidden
+          ></canvas>
+        </div>
         <p id="graphNote"></p>
       </section>
     </main>
@@ -218,13 +247,44 @@
         <p>
           Choose <b>Can + Crush plate</b> in B to see the walls fold. Try
           <b>Sand + Moon portal</b> for loose grains in a stream of air, or
-          <b>Sensor + Floor launch</b> in C for a sudden stop. A spring measures acceleration along
+          <b>Stick + Floor launch</b> in C for a sudden stop. A spring measures acceleration along
           one axis. The orange mass can keep moving after the housing stops.
         </p>
         <p>
           Click a particle to see its velocity just before and after crossing. Click the graph to
           jump to a time. Use Space to play or pause and the arrow keys to move one frame. Save and
           Load use local JSON files.
+        </p>
+        <h3>What moves on the Moon?</h3>
+        <p>
+          The right-hand camera follows the lunar surface. The default example aligns the orbit with
+          Earth's equatorial rotation, using a near-side lunar site. Orbital motion of 1,022 m/s
+          minus lunar rotation of 4.6 m/s and Earth rotation of 465.1 m/s gives 552.3 m/s to the
+          right. This is a simplified orientation, not a prediction for a date or location.
+        </p>
+        <p>
+          The orbital direction is measured counterclockwise from right. Site speeds are signed
+          projections in the simulation plane. A manual slide adds velocity along the opening. The
+          program combines these as vectors, independently of the air stream. See
+          <a
+            href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html"
+            target="_blank"
+            rel="noreferrer"
+            >NASA's Moon Fact Sheet</a
+          >
+          and
+          <a
+            href="https://pwg.gsfc.nasa.gov/stargaze/Srotfram1.htm"
+            target="_blank"
+            rel="noreferrer"
+            >The Rotating Earth</a
+          >.
+        </p>
+        <h3>Reading the scene</h3>
+        <p>
+          The dotted trail follows the center of the material on the blue side. The arrow shows its
+          current velocity in the destination surface frame. The camera fits the moving material.
+          Compare uses a common exit scale and origin for all cases at each instant.
         </p>
         <h3>Model limits</h3>
         <p>
@@ -237,8 +297,24 @@
         <p>
           The portals are unlimited planes. Each particle crosses once. Negative outward motion can
           take it behind the blue plane. The Moon scene models drag toward an air stream and reduced
-          exit gravity, without a fluid solver. The sensor crosses as a single housing with a
-          spring, damping and travel stops.
+          exit gravity, without a fluid solver. Each stick cell has a sliding proof mass between two
+          springs. Every spring node, mass section and casing station has its own velocity and
+          crosses independently. The casing bends and stretches in the plane. Transverse guides keep
+          the mass on its track. The plate distance for the stick is at least one stick length.
+        </p>
+        <h3>Reading the stick</h3>
+        <p>
+          Sensor 1 leads. Select a numbered square to highlight its cell and graph the signed axial
+          reading. The estimate comes from the mass offset and spring frequency. A positive value
+          points toward the nose. The cells detect axial load, not sideways acceleration or constant
+          speed. Static gravity registers about 1 g on a supported vertical stick and free fall
+          tends toward 0 g.
+        </p>
+        <p>
+          Red intensity shows magnitude on a logarithmic scale. Switch Live to Peak to hold each
+          sensor’s largest magnitude up to the current time, including solver steps between frames.
+          Change the scale and number of cells in More settings. Contact with a travel stop limits
+          the measurement. These are simulated, uncalibrated instruments.
         </p>
         <p>
           The view fits typical runs. Extreme settings can cause overlap, transport outside the view

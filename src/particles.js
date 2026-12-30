@@ -10,13 +10,8 @@ export function particles(p, h) {
     diagonal = [];
   const cells = new Int32Array(n * n).fill(-1);
   const sand = p.object === 'sand',
-    can = p.object === 'can',
-    sensor = p.object === 'sensor';
-  if (sensor) {
-    x.push(0);
-    z.push(-p.gap - p.size / 2);
-  }
-  for (let r = 0; !sensor && r < n; r++) {
+    can = p.object === 'can';
+  for (let r = 0; r < n; r++) {
     const y = r / (n - 1);
     const width = 0.27 - 0.048 * Math.max(0, 1 - y * 10) - 0.035 * Math.max(0, y * 12 - 11);
     const edge = Math.round(n * width);

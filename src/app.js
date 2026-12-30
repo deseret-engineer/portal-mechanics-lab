@@ -72,10 +72,10 @@ const meters = meterPanel($('meters'), (index) => {
   redraw = true;
 });
 const themeButton = $('theme');
-const themeKey = 'portal-debate-appearance';
+const themeKey = 'portal-mechanics-lab-appearance';
 let darkMode = matchMedia('(prefers-color-scheme: dark)').matches;
 try {
-  const stored = localStorage.getItem(themeKey);
+  const stored = localStorage.getItem(themeKey) ?? localStorage.getItem('portal-debate-appearance');
   if (stored) darkMode = stored === 'dark';
 } catch {}
 function theme() {
@@ -185,13 +185,15 @@ function toggle() {
   requested = null;
   setPlaying(!playing);
 }
-function recalculate(keepPlaying = playing) {
+function recalculate(keepPlaying = playing, at = 0) {
   stopJobs();
   timing = plan(settings);
   selected = null;
   cell = Math.min(cell, settings.cells - 1);
   $('timeline').max = end();
-  seek(0);
+  let index = 0;
+  while (index < end() && timing.timeAt(index) + timing.timeAt(index + 1) < 2 * at) index++;
+  seek(index);
   sync();
   ensureRuns();
   setPlaying(keepPlaying);
@@ -200,7 +202,8 @@ function choose(key, value) {
   if (key === 'rule') {
     settings.rule = value;
     comparing = false;
-    requested = null;
+    if (!settings.syncTime) selected = null;
+    seek(settings.syncTime ? cursor : 0);
     ensureRuns();
     sync();
     previous = 0;
@@ -210,7 +213,7 @@ function choose(key, value) {
   if (settings[key] === value) return;
   settings[key] = value;
   if (key === 'scene') settings.angle = { press: 45, floor: 35, plate: 0, moon: 90 }[value];
-  recalculate();
+  recalculate(playing, settings.syncTime ? timing.timeAt(cursor) : 0);
 }
 function choices(parent, key, options) {
   for (const [id, name] of Object.entries(options)) {
@@ -277,6 +280,9 @@ function numericField(key, target, quick) {
     };
     slider.oninput = () => {
       box.value = slider.value;
+      if (key === 'opening')
+        row.querySelector('label').textContent =
+          'Opening · ' + +((settings.size * slider.value) / 100).toFixed(1) + ' mm';
       rangeFill(slider);
     };
     slider.onchange = () => commit(slider.value);
@@ -296,6 +302,7 @@ function sync() {
       settings[b.dataset.key] === b.dataset.id && !(b.dataset.key === 'rule' && comparing),
     );
   pressed($('compare'), comparing);
+  $('syncTime').checked = settings.syncTime;
   pressed($('repeat'), settings.repeat);
   $('viewport').classList.toggle('comparing', comparing);
   $('window').classList.toggle('instrumented', settings.object === 'sensor');
@@ -315,27 +322,16 @@ function sync() {
     ') m/s (right, up)';
   $('blueVelocity').textContent = numberValue(axes.relativeSpeed) + ' m/s';
   $('ruleNote').textContent = comparing
-    ? 'One clock and one exit scale. Speeds are measured from ' +
-      (moon ? 'the Moon.' : 'the platform.') +
-      ' Select a panel to inspect that case.'
-    : moon
-      ? {
-          A: 'Keep the incoming velocity in Earth’s frame. From the Moon, the material can appear to shoot sideways.',
-          B: 'Preserve the object’s internal motion. The moving lunar exit carries the whole group with it.',
-          C: 'Match the blue opening. A particle can stop relative to the Moon and still move quickly relative to Earth.',
-        }[settings.rule]
-      : settings.object === 'sensor'
-        ? {
-            A: 'Each part keeps its platform velocity at crossing. Red squares show stronger axial loads.',
-            B: 'Carry the relative motion of every spring section through the portal. Red squares show stronger axial loads.',
-            C: 'Each part stops relative to blue as it crosses. Watch for shocks traveling from cell to cell.',
-          }[settings.rule]
-        : rules[settings.rule][1];
+    ? 'Shared clock and scale. Select a panel to inspect its case.'
+    : rules[settings.rule][1];
   $('track').hidden = comparing || settings.object === 'sensor';
   $('basic').replaceChildren();
-  for (const key of ['speed', 'angle', 'slide', 'loop']) numericField(key, $('basic'), true);
+  for (const key of ['speed', 'angle', 'slide', 'opening', 'loop'])
+    numericField(key, $('basic'), true);
   const speedName = { moon: 'Air speed', floor: 'Launch speed' }[settings.scene] || 'Press speed';
   $('basic').querySelector('label').textContent = speedName;
+  document.querySelector('[for=basic-opening]').textContent =
+    'Opening · ' + +(axes.half * 2).toFixed(1) + ' mm';
   $('basic')
     .querySelector('input[type=range]')
     .setAttribute('aria-label', speedName + ' slider');
@@ -345,7 +341,7 @@ function sync() {
     ? ['reading', 'offset', 'speed', 'normal', 'progress']
     : ['speed', 'normal', 'progress', 'width'];
   if (!sensor && settings.object !== 'sand') available.push('strain');
-  available.push('relativeSpeed');
+  available.push('relativeSpeed', 'rimHits', 'pairs');
   if (moon) available.splice(sensor ? 2 : 0, 0, 'localSpeed');
   $('metric').replaceChildren(
     ...available.map(
@@ -379,9 +375,10 @@ function sync() {
   redraw = true;
 }
 
+let lastPaint = [];
 function render() {
   const run = runs[settings.rule],
-    i = Math.min(cursor, countThrough());
+    i = cursor <= countThrough() ? cursor : -1;
   const err = activeIds()
     .map((k) => runs[k]?.error)
     .find(Boolean);
@@ -392,26 +389,46 @@ function render() {
     err || 'Calculating ' + Math.floor((100 * (countThrough() + 1)) / timing.frames) + '%';
   $('timeline').value = cursor;
   rangeFill($('timeline'));
-  $('clock').value =
-    (Math.max(0, i) * timing.interval).toFixed(timing.duration < 1 ? 3 : 2) + ' ms';
+  $('clock').value = timing.timeAt(cursor).toFixed(timing.duration < 1 ? 3 : 2) + ' ms';
   if (i < 0) {
     hits = [];
+    lastPaint = [];
     $('scene').dataset.frame = '-1';
     $('scene').getContext('2d').clearRect(0, 0, 10000, 10000);
     $('metrics').replaceChildren();
-    $('why').textContent = err || 'Preparing the experiment…';
+    $('why').textContent =
+      err || (cursor ? 'Calculating the selected time…' : 'Preparing the experiment…');
+    $('graphNote').textContent = '';
+    $('cellDetail').hidden = true;
+    graphFrame = () => cursor;
     $('probe').hidden = true;
     $('graph').getContext('2d').clearRect(0, 0, 10000, 10000);
     return;
   }
-  hits = renderScene(
-    $('scene'),
+  const canvas = $('scene');
+  const paintKey = [
+    run.frames[i],
     settings,
-    runs,
-    i,
     comparing,
-    settings.object === 'sensor' ? cell : comparing ? null : selected,
-  );
+    cell,
+    selected,
+    darkMode,
+    settings.zoom,
+    canvas.clientWidth,
+    canvas.clientHeight,
+    window.devicePixelRatio,
+  ];
+  if (paintKey.some((v, j) => v !== lastPaint[j])) {
+    lastPaint = paintKey;
+    hits = renderScene(
+      $('scene'),
+      settings,
+      runs,
+      i,
+      comparing,
+      settings.object === 'sensor' ? cell : comparing ? null : selected,
+    );
+  }
   meters.paint(settings, runs, i, cell, darkMode);
   $('scene').dataset.frame = i;
   const f = run.frames[i],
@@ -439,8 +456,8 @@ function render() {
       (comparing ? 'Comparison' : 'Measurements') + ' / Sensor ' + (cell + 1);
   if (comparing) {
     $('why').textContent = sensor
-      ? 'Each column follows a different rule. Select a cell to compare its axial load across all three cases.'
-      : 'A keeps the original room velocity. B carries the approach motion through the opening. C matches the blue exit. Choose a case above to inspect individual particles.';
+      ? 'Select a sensor to compare axial loads.'
+      : 'A keeps platform velocity. B rotates motion. C matches blue.';
     $('metrics').innerHTML = allRules
       .map((id) =>
         stat(
@@ -481,34 +498,23 @@ function render() {
           ' → ' +
           vec(event.after) +
           ' m/s (right, up).'
-        : 'Still on the entrance side. Advance to the crossing to see the velocity change.';
+        : 'Awaiting crossing.';
     const a = geometry(settings);
     const local =
       moon && event && f.t + 1e-7 >= event.time
         ? ' From the Moon, ' + vec([event.after[0] - a.driftX, event.after[1] - a.driftY]) + ' m/s.'
         : '';
     $('probe').innerHTML =
-      '<b>Particle ' +
-      (selected + 1) +
-      '</b> · ' +
-      summary +
-      local +
-      ' Click empty space to clear.';
+      '<b>Particle ' + (selected + 1) + '</b> · ' + summary + local + ' Click outside to clear.';
   }
   $('cellDetail').hidden = !sensor || comparing;
   if (sensor && !comparing) cellDetail($('cellDetail'), settings, f, cell);
-  graphFrame = chart($('graph'), runs, activeIds(), metric, i, end(), timing.duration, cell);
+  graphFrame = chart($('graph'), runs, activeIds(), metric, i, end(), timing, cell);
   $('graphNote').textContent =
-    (moon && metric === 'speed'
-      ? 'Group speed measured in the Earth entrance frame.'
-      : traces[metric][2]) +
-    ' ' +
-    (comparing
-      ? 'Green A · Blue B · Purple C.'
-      : sensor
-        ? 'Dots mark spring nodes on the entrance and exit sides.'
-        : 'Amber marks the crossing interval.') +
-    ' Click to seek.';
+    (moon && metric === 'speed' ? 'Speed in the Earth frame.' : traces[metric][2]) +
+    (comparing ? ' Green A · Blue B · Purple C.' : ' Amber marks transfer.') +
+    (timing.split ? ' Time scale changes at the dashed line.' : '') +
+    (activeIds().some((id) => runs[id].frames[i].coast) ? ' Free flight.' : '');
 }
 
 function tick(now) {
@@ -558,9 +564,11 @@ $('repeat').onclick = () => {
   settings.repeat = !settings.repeat;
   pressed($('repeat'), settings.repeat);
 };
+$('syncTime').onchange = () => (settings.syncTime = $('syncTime').checked);
 $('compare').onclick = () => {
   comparing = !comparing;
-  requested = null;
+  if (!settings.syncTime) selected = null;
+  seek(settings.syncTime ? cursor : 0);
   ensureRuns();
   sync();
   previous = 0;
@@ -642,7 +650,9 @@ $('reset').onclick = () => {
   recalculate(true);
 };
 const labels = {
-  fit: 'Fit duration to speed',
+  fit: 'Auto duration',
+  focus: 'Expand transfer on long runs',
+  fast: 'Approximate free flight',
   heat: 'Show plastic strain',
   arrows: 'Show motion arrows',
   grid: 'Show reference grid',
@@ -679,12 +689,18 @@ function openSettings() {
     sensor = obj === 'sensor',
     sand = obj === 'sand',
     moon = settings.scene === 'moon';
-  function group(name, list, open) {
+  function group(name, list, open, note) {
     const part = document.createElement('details');
     part.open = !!open;
     const title = document.createElement('summary');
     title.textContent = name;
     part.append(title);
+    if (note) {
+      const hint = document.createElement('p');
+      hint.className = 'hint';
+      hint.textContent = note;
+      part.append(hint);
+    }
     for (const key of list.filter(Boolean)) {
       if (controls[key]) numericField(key, part, false);
       else {
@@ -709,8 +725,28 @@ function openSettings() {
   if (moon)
     group(
       'Earth–Moon velocities',
-      ['orbitalMotion', 'orbit', 'earthSpin', 'lunarSpin', 'bearing'],
+      ['orbitalMotion', 'orbit', 'earthSpin', 'lunarSpin', 'bearing', 'air', 'jet', 'moonG'],
       true,
+    );
+  group(
+    'Opening and alignment',
+    ['opening', 'offset'],
+    true,
+    'Percent of object size. Positive offsets move right.',
+  );
+  if (sand)
+    group(
+      'Sand',
+      ['slope', 'packing', 'seed', 'friction', 'bounce', 'cohesion'],
+      true,
+      '100% spacing packs grains tightly. Cohesion makes grains stick.',
+    );
+  if (obj === 'can')
+    group(
+      'Can shell',
+      ['shell', 'bend'],
+      true,
+      'Thicker walls resist bending. Hinges crease beyond the yield angle.',
     );
   group(
     'Object and surroundings',
@@ -718,8 +754,7 @@ function openSettings() {
       'size',
       !sensor && 'resolution',
       obj === 'tube' && 'wall',
-      obj === 'can' && 'shell',
-      sand && 'friction',
+
       sensor && 'cells',
       sensor && 'fullScale',
       sensor && 'railSpeed',
@@ -728,8 +763,7 @@ function openSettings() {
       sensor && 'travel',
       'gap',
       'gravity',
-      moon && 'air',
-      moon && 'moonG',
+
       settings.scene === 'plate' && 'stop',
     ],
     true,
@@ -738,14 +772,30 @@ function openSettings() {
     $('edit-stop').value = Math.max(settings.size, settings.stop);
   const sizeTitle = { can: 'Can height', sand: 'Pile width', sensor: 'Stick length' }[obj];
   if (sizeTitle) document.querySelector('[for=edit-size]').textContent = sizeTitle;
+  if (sand) document.querySelector('[for=edit-resolution]').textContent = 'Grains per width';
+  if (obj === 'can')
+    document.querySelector('[for=edit-resolution]').textContent = 'Segments per height';
   if (!sensor)
     group(
       'Material',
       sand
         ? ['stiffness', 'drag']
-        : ['stiffness', 'drag', 'shear', 'yieldAt', 'flow', 'minLength', 'maxLength'],
+        : [
+            'stiffness',
+            'drag',
+            obj !== 'can' && 'shear',
+            'yieldAt',
+            'flow',
+            'minLength',
+            'maxLength',
+          ],
     );
-  group('Timing and precision', ['fit', 'duration', 'hold', 'samples', !sensor && 'steps'], true);
+  group(
+    'Timing and precision',
+    ['fit', 'duration', 'focus', 'fast', 'hold', 'samples', !sensor && 'steps'],
+    true,
+    'Turn off Auto for up to 10,000 ms. Free flight can hold a deformed shape after impact.',
+  );
   group('Display', [
     'grid',
     'arrows',
@@ -761,7 +811,7 @@ function openSettings() {
   ]);
   $('edit-fit').onchange = () => {
     $('edit-duration').disabled = $('edit-fit').checked;
-    if ($('edit-fit').checked) $('edit-duration').value = timing.duration.toFixed(3);
+    if ($('edit-fit').checked) $('edit-duration').value = timing.window.toFixed(3);
   };
   $('edit-fit').onchange();
   $('settings').showModal();
@@ -817,7 +867,13 @@ $('help').onclick = $('notes').onclick = () => $('guide').showModal();
 for (const button of document.querySelectorAll('.close'))
   button.onclick = () => button.closest('dialog').close();
 $('save').onclick = () => {
-  const file = { format: 'Portal Debate 1', settings, playback: $('rate').value, comparing, cell };
+  const file = {
+    format: 'Portal Mechanics Lab 1',
+    settings,
+    playback: $('rate').value,
+    comparing,
+    cell,
+  };
   const anchor = document.createElement('a');
   anchor.href = URL.createObjectURL(
     new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }),
@@ -831,15 +887,27 @@ $('upload').onchange = async (e) => {
   const file = e.target.files[0];
   if (!file) return;
   try {
-    if (file.size > 50000) throw Error('Select a small settings file saved by Portal Debate.');
+    if (file.size > 50000) throw Error('Select a smaller settings file.');
     const saved = JSON.parse(await file.text());
     if (
-      saved.format !== 'Portal Debate 1' ||
+      !['Portal Mechanics Lab 1', 'Portal Debate 1'].includes(saved.format) ||
       typeof saved.comparing !== 'boolean' ||
       ![...$('rate').options].some((o) => o.value === saved.playback)
     )
-      throw Error('Choose a JSON file saved by this version of Portal Debate.');
+      throw Error('Choose a simulator settings file.');
     settings = validate({
+      syncTime: true,
+      opening: defaults.opening,
+      offset: defaults.offset,
+      fast: defaults.fast,
+      focus: defaults.focus,
+      jet: defaults.jet,
+      slope: defaults.slope,
+      packing: defaults.packing,
+      seed: defaults.seed,
+      bounce: defaults.bounce,
+      cohesion: defaults.cohesion,
+      bend: defaults.bend,
       cells: defaults.cells,
       railSpeed: defaults.railSpeed,
       fullScale: defaults.fullScale,
@@ -850,6 +918,7 @@ $('upload').onchange = async (e) => {
       lunarSpin: defaults.lunarSpin,
       bearing: defaults.bearing,
       ...saved.settings,
+      ...(saved.settings.bend === undefined ? { shell: defaults.shell } : {}),
     });
     comparing = saved.comparing;
     cell =

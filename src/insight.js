@@ -3,36 +3,18 @@ import { brush } from './art.js';
 import { surface } from './drawing.js';
 
 export const traces = {
-  speed: [
-    'Group speed in the room',
-    'm/s',
-    'Speed of the center of mass of particles already through, measured in the room.',
-  ],
+  rimHits: ['Barrier contacts', 'particles', 'Unique particles that touched a rim or the floor.'],
+  pairs: ['Self-contact', 'pairs', 'Nearby nonbonded pairs in contact at the last step.'],
+  speed: ['Group speed in the room', 'm/s', 'Exit group speed in the platform frame.'],
   localSpeed: [
     'Speed from Moon',
     'm/s',
     'Group speed relative to the lunar surface. The local camera follows this surface.',
   ],
-  relativeSpeed: [
-    'Speed relative to blue',
-    'm/s',
-    'Speed of the outgoing material’s center of mass relative to the blue opening, including sideways motion.',
-  ],
-  normal: [
-    'Velocity away from blue',
-    'm/s',
-    'Average velocity perpendicular to the exit. Negative values mean motion toward the back of the opening.',
-  ],
-  progress: [
-    'Transferred',
-    '%',
-    'Share of the object on the blue side, measured by particle count or sensor mass.',
-  ],
-  strain: [
-    'Peak plastic strain',
-    '%',
-    'Largest accumulated permanent bond change on any particle. Warm colors indicate lasting deformation.',
-  ],
+  relativeSpeed: ['Speed relative to blue', 'm/s', 'Exit group speed relative to blue.'],
+  normal: ['Velocity away from blue', 'm/s', 'Signed velocity perpendicular to blue.'],
+  progress: ['Transferred', '%', 'Fraction through by particle count or sensor mass.'],
+  strain: ['Peak plastic strain', '%', 'Largest permanent stretch or fold estimate.'],
   width: [
     'Spread along the opening',
     'mm',
@@ -63,76 +45,49 @@ export function measure(f, key, cell = 0) {
   return f[key];
 }
 export function explain(p, f, last, cell = 0) {
-  const sensor = p.object === 'sensor';
   const full = f.total === f.data.length / 4;
   if (last && !full)
-    return 'The run ended before everything crossed. Try increasing the simulated time in More settings.';
-  if (sensor) {
-    const value = f.readings[cell] / 9.80665;
-    const info = f.limited[cell]
-      ? 'This cell reached its travel stop. The reading is limited.'
-      : !f.total
-        ? 'Sensor 1 enters first. Select a square to follow that cell.'
-        : !full
-          ? 'Spring sections cross separately. A shock can travel along the casing before this cell reaches the opening.'
-          : Math.abs(value) < 0.01
-            ? 'The mass is centered. Constant speed alone produces no reading.'
-            : 'The mass is moving against its springs. A positive reading points toward the nose.';
-    return info;
-  }
-  if (!f.total) {
-    if (p.scene === 'moon')
-      return 'Air flowing toward the opening pulls the object upward. There is no air drag on the lunar side.';
-    if (p.scene === 'floor')
-      return 'The object is moving down toward a fixed entrance. Gravity adds to the launch speed.';
-    return (
-      'The orange entrance moves down at ' +
-      p.speed +
-      ' m/s. The object starts at rest on the platform. Watch what happens to the top first.'
-    );
+    return f.rimHits
+      ? 'Some particles missed the opening. Widen it or reduce the offset.'
+      : 'Transfer incomplete. Check alignment or extend the run.';
+  if (!full && f.rimHits)
+    return f.rimHits + ' particles touched a barrier. Only the lit segment transfers material.';
+  if (p.object === 'sensor') {
+    if (f.limited[cell]) return 'Travel limit reached. The reading is clipped.';
+    if (!f.total) return 'Sensor 1 leads. Red shows axial load magnitude.';
+    if (!full) return 'Each spring segment crosses independently. Watch the shock travel.';
+    return Math.abs(f.readings[cell]) < 0.1
+      ? 'Mass centered. Constant speed produces no signal.'
+      : 'Mass displacement measures axial load. Positive points toward the nose.';
   }
   if (f.hit) {
-    if (p.object === 'sand')
-      return 'The first grains hit the plate and cannot continue forward. Other grains pile up and push them sideways.';
-    return (
-      'The first particles have hit the plate. The rest push against them, compressing the ' +
-      (p.object === 'can' ? 'thin can walls.' : 'connected material.')
-    );
+    if (p.object === 'can')
+      return 'The plate compresses the shell. Warm hinges have permanently folded.';
+    return p.object === 'sand'
+      ? 'Contact with the plate spreads grains sideways.'
+      : 'The plate stops the front while the rear compresses it.';
   }
-  if (p.scene === 'moon') {
-    return {
-      A: 'Earth-frame velocity stays unchanged at transfer. Subtract the lunar surface velocity to see how fast the object moves past the exit.',
-      B: 'The exit carries the object with it. An observer on Earth also sees the Moon’s motion, which combines with the outgoing velocity as a vector.',
-      C: 'New arrivals match the blue opening. If the opening is fixed on the Moon, Earth still sees them moving with the lunar surface.',
-    }[p.rule];
-  }
-  if (p.rule === 'A') {
-    if (p.scene === 'floor')
-      return 'Velocity stays downward at the crossing, even when that takes a particle behind the blue plane. The exit angle alone does not redirect it.';
-
-    return (
-      'The moving press gives no direct boost at crossing. ' +
-      (p.object === 'sand'
-        ? 'Grains can still be pushed along by later collisions.'
-        : 'A particle can still move afterward because its neighbors push and pull on it.')
-    );
-  }
+  if (p.scene === 'moon')
+    return f.total && p.jet
+      ? 'The lunar jet pulls nearby particles toward the local air speed.'
+      : f.total
+        ? 'The exit jet is off. Lunar gravity acts after transfer.'
+        : 'Air flows toward the opening on Earth.';
+  if (!f.total)
+    return p.scene === 'floor'
+      ? 'Gravity adds to the downward launch speed.'
+      : 'The entrance descends at ' + p.speed + ' m/s.';
+  if (p.rule === 'A')
+    return p.scene === 'floor'
+      ? 'Downward velocity can carry material behind the exit.'
+      : 'The press adds no velocity at crossing. Contact can still accelerate the object.';
   if (p.rule === 'C')
-    return (
-      'Each part matches the blue portal at crossing. ' +
-      (p.slide
-        ? 'The opening is sliding, so that still means motion in the room.'
-        : 'Any later motion comes from gravity, contact or internal forces.')
-    );
-  return (
-    'The object gains the approach speed in the exit direction. ' +
-    (p.scene === 'moon'
-      ? 'The air stops pushing at the opening. Lunar gravity acts on the other side.'
-      : 'Parts that moved together enter the new frame together. No sudden relative motion is imposed.')
-  );
+    return 'Each particle matches blue at transfer. Forces can move it afterward.';
+  return 'The exit redirects the approach speed with the object.';
 }
 
-export function chart(canvas, runs, keys, metric, index, last, time, cell = 0) {
+export function chart(canvas, runs, keys, metric, index, last, timing, cell = 0) {
+  const { duration: time, split, window: focusTime } = timing;
   const { ctx, w, h } = surface(canvas);
   const dark = document.documentElement.dataset.theme === 'dark';
   const left = 61,
@@ -166,6 +121,18 @@ export function chart(canvas, runs, keys, metric, index, last, time, cell = 0) {
   }
   ctx.fillText(time.toFixed(2) + ' ms', right, h - 8);
   ctx.fillText('0', left + 3, h - 8);
+  if (split) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.fillText(+focusTime.toFixed(3) + ' ms', x(split), h - 8);
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = dark ? '#93a6b8' : '#738294';
+    ctx.beginPath();
+    ctx.moveTo(x(split), top);
+    ctx.lineTo(x(split), bottom);
+    ctx.stroke();
+    ctx.restore();
+  }
   for (const id of keys) {
     const run = runs[id];
     if (!run?.frames.length) continue;

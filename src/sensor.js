@@ -1,3 +1,7 @@
+import { aperture } from './portal.js';
+import { contacts } from './contact.js';
+import { airField } from './geometry.js';
+import { flight, scheduler } from './flight.js';
 // One axial accelerometer per cell. Index 0 is at the back of the stick.
 // Adjacent cells share a housing joint. Each cell has two 6-link springs
 // and a proof mass made of three stiffly coupled nodes between those springs.
@@ -22,15 +26,14 @@ export function sensorSpec(p) {
 export function accelerometer(p, axes, timing) {
   const spec = sensorSpec(p),
     { count, pitch, h, rail, n } = spec;
-  const { frames, iterations, interval, dt } = timing;
+  const { frames } = timing;
   const moon = p.scene === 'moon',
     plate = p.scene === 'plate';
   const omega = (2 * Math.PI * p.spring) / 1000,
     limit = (pitch * p.travel) / 100;
   const g0 = -axes.direction * p.gravity * 0.001,
     g1 = (moon ? p.moonG : p.gravity) * 0.001;
-  const wave = p.railSpeed / h,
-    air = 1 - Math.exp(-p.air * dt);
+  const wave = p.railSpeed / h;
   const x = new Float64Array(n),
     z = x.slice(),
     u = x.slice(),
@@ -78,16 +81,31 @@ export function accelerometer(p, axes, timing) {
   // A flat link table keeps the substep loop allocation-free.
   const bonds = Float64Array.from(links.flat());
   v.fill(moon ? 0 : p.speed);
-  let elapsed = 0,
+  for (let i = 0; i < n; i++) x[i] += axes.offset;
+  const gate = aperture(p, axes, x, z, u, v, passed);
+  const wind = airField(p, axes);
+  const collide = contacts(
+    p,
+    { x: x.subarray(0, rail), z: z.subarray(0, rail) },
+    h,
+    wave * wave,
+    wave * 0.5,
+  );
+  const coast = flight(p, axes, timing, x, z, u, v, mass, 0);
+  const closing = axes.height / axes.sweep;
+  let pairs = 0,
+    peakPairs = 0,
     frame = 0,
     total = 0,
     hit = false,
     passedMass = 0;
   const fullMass = mass.reduce((a, b) => a + b);
-  function step(events) {
-    elapsed += dt;
+  function step(events, dt, elapsed) {
+    const air = moon ? 1 - Math.exp(-p.air * dt) : 0;
     ax.fill(0);
     az.fill(0);
+    pairs = collide(u, v, ax, az, passed);
+    peakPairs = Math.max(peakPairs, pairs);
     for (let j = 0; j < bonds.length; j += 4) {
       const i = bonds[j],
         k = bonds[j + 1],
@@ -133,54 +151,53 @@ export function accelerometer(p, axes, timing) {
       }
       peaks[index] = Math.max(peaks[index], Math.min(limit, Math.abs(off)) * omega * omega * 1000);
     }
-    const baseZ = axes.sweep * elapsed - axes.height;
+    const baseZ = Math.min(0, axes.sweep * elapsed - axes.height);
+    const stopped = elapsed > closing && elapsed - dt <= closing;
     for (let i = 0; i < n; i++) {
       const out = passed[i];
       u[i] += dt * (ax[i] / mass[i] + (out ? g1 * axes.cos : 0));
       v[i] += dt * (az[i] / mass[i] + (out ? -g1 * axes.sin : g0));
-      if (moon && !out) v[i] += (p.speed - v[i]) * air;
-      x[i] += dt * u[i];
-      z[i] += dt * v[i];
-      if (!out && (axes.sweep || moon) && z[i] < baseZ) {
-        z[i] = baseZ;
-        v[i] = Math.max(axes.sweep, v[i]);
-      }
-      if (!out && z[i] >= 0) {
-        const before = axes.incoming(u[i], v[i]),
-          normalIn = v[i],
-          oldU = u[i];
-        const remainder = v[i] > 0 ? Math.min(dt, z[i] / v[i]) : 0;
-        [u[i], v[i]] = axes.cross(u[i], v[i]);
-        x[i] += (u[i] - oldU) * remainder;
-        z[i] = v[i] * remainder;
-        passed[i] = 1;
+
+      if (moon) wind(i, x, z, u, v, out, air);
+      const supported = !out && (axes.sweep || moon);
+      if (supported && z[i] + v[i] * dt < baseZ)
+        v[i] = Math.max(elapsed > closing ? 0 : axes.sweep, v[i]);
+      const width = i < rail ? 0.53 * pitch : home[i] === 0 ? 0.3 * pitch : h * 0.28;
+      if (
+        (out || z[i] + v[i] * dt < 0) &&
+        Math.abs(x[i]) + Math.abs(u[i] * dt) + width < axes.half
+      ) {
+        x[i] += u[i] * dt;
+        z[i] += v[i] * dt;
+        if (supported) z[i] = Math.max(baseZ, z[i]);
+      } else if (gate.move(i, dt, elapsed, width, 0, events, supported ? baseZ : -Infinity)) {
         total++;
         passedMass += mass[i];
-        events.push({
-          i,
-          time: elapsed - remainder,
-          before,
-          after: axes.outgoing(u[i], v[i]),
-          normalIn,
-          normalOut: v[i],
-        });
       }
-      if (plate && passed[i] && z[i] >= Math.max(p.size, p.stop)) {
+      if (stopped && !passed[i] && z[i] > 0) v[i] -= axes.sweep;
+      if (
+        plate &&
+        passed[i] &&
+        Math.abs(x[i]) < axes.half + width &&
+        z[i] >= Math.max(p.size, p.stop)
+      ) {
         z[i] = Math.max(p.size, p.stop);
         v[i] = Math.min(v[i], 0);
         hit = true;
       }
     }
   }
+  const advance = scheduler(timing, n, step, (t, dt) => total === n && coast(t, dt));
   function sample() {
     if (frame >= frames) return null;
     const events = [];
-    if (frame) for (let j = 0; j < iterations; j++) step(events);
+    const t = timing.timeAt(frame),
+      cruising = advance(t, events);
     const data = new Float32Array(n * 4);
     let wx = 0,
       wz = 0;
     for (let i = 0; i < n; i++) {
-      if (!Number.isFinite(x[i] + z[i] + u[i] + v[i]) || Math.abs(z[i]) + Math.abs(x[i]) > 1e7)
+      if (!Number.isFinite(x[i] + z[i] + u[i] + v[i]) || Math.abs(z[i]) + Math.abs(x[i]) > 1e10)
         throw Error('The sensor exceeded its stable range. Lower speed or use fewer cells.');
       data[4 * i] = x[i];
       data[4 * i + 1] = z[i];
@@ -198,7 +215,7 @@ export function accelerometer(p, axes, timing) {
     const along = total ? wx / passedMass : 0,
       normal = total ? wz / passedMass : 0;
     const tangent = total ? along + p.slide : 0;
-    const t = frame * interval;
+
     return {
       frame: frame++,
       t,
@@ -208,6 +225,10 @@ export function accelerometer(p, axes, timing) {
       normal,
       tangent,
       hit,
+      rimHits: gate.contacts,
+      pairs,
+      peakPairs,
+      coast: cruising,
       peak: 0,
       fraction: total === n ? 1 : passedMass / fullMass,
       relativeSpeed: Math.hypot(along, normal),

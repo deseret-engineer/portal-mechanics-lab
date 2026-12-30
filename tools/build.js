@@ -10,7 +10,17 @@ const flatten = (names) =>
         .replace(/^export /gm, ''),
     )
     .join('\n');
-const worker = flatten(['geometry', 'particles', 'sensor', 'engine', 'worker']);
+const worker = flatten([
+  'geometry',
+  'portal',
+  'flight',
+  'contact',
+  'can',
+  'particles',
+  'sensor',
+  'engine',
+  'worker',
+]);
 const app = flatten([
   'settings',
   'geometry',

@@ -1,15 +1,15 @@
-# Portal Debate
+# Portal Mechanics Lab
 
-What happens when a moving portal sweeps over a stationary object? This browser simulator lets you compare three possible answers on the same clock, then inspect what happens to each particle.
+**[Run the simulator](https://deseret-engineer.github.io/portal-mechanics-lab/)** · [Download the standalone HTML](https://github.com/deseret-engineer/portal-mechanics-lab/raw/refs/heads/main/index.html)
 
-**[Download the simulator](https://github.com/deseret-engineer/Portal-debate-sim/raw/refs/heads/main/index.html)** and open `index.html` in a modern browser. The file includes the renderer, solver and worker. It runs offline without a server or runtime dependencies.
+Does a moving portal launch a stationary object? Test three velocity rules in a 2D particle simulation. The standalone file runs offline with no server or runtime dependencies.
 
 ![Moving press with a partially transferred solid square, speed graph and experiment controls](docs/preview.png)
 
 ## Try it
 
 1. Pick **Moving press** and **Square**. Use **First crossing** to see the top row reach the orange entrance. Until contact, the square should stay on the support.
-2. Click **Compare**. The three exits run at the same simulated time with the same initial conditions. Select any case to return to its full view.
+2. Click **Compare**. The three exits run at the same simulated time with the same initial conditions. Select a case to inspect it. **Sync time** holds the current time across case switches, even while another worker calculates. Different run lengths use the nearest available frame. Switch sync off to restart at zero.
 3. Set **Blue portal slide** to 30 m/s. Switch between A and C. Click a particle to read its horizontal and vertical velocity before and after crossing.
 4. Use **Try a setup** to crush an empty soda can, lift a sand pile toward a lunar exit, or send an instrumented stick through a floor portal.
 
@@ -19,7 +19,7 @@ What happens when a moving portal sweeps over a stationary object? This browser 
 | **B · Object** | Carry the relative velocity field through the portal rotation. In the object's rotated frame, the velocity differences between its parts are preserved. |
 | **C · Blue exit** | Start at rest relative to the exit. If the blue opening moves, the particle moves with it. |
 
-These rules only apply at transfer. Bonds, collisions, gravity and air can change the observed velocity afterward. Each comparison panel shows the incoming and outgoing material. The three exit cameras share a scale and origin at each instant. Choose a panel to inspect that run at the same time. The plot menu switches between measurements.
+These rules only apply at transfer. Bonds, collisions, gravity and air can change the observed velocity afterward. Each comparison panel shows the incoming and outgoing material. The three exit cameras share a scale and origin at each instant. Use the plot menu to inspect transfer, contact, speed or deformation.
 
 ![Synchronized comparison of the three portal rules](docs/comparison.png)
 
@@ -35,7 +35,7 @@ The default instrument has 129 housing nodes plus 13 internal nodes per cell, or
 
 ## Earth and Moon
 
-The entrance is fixed to the Earth platform. The exit camera follows the lunar surface. **Earth–Moon motion** adds the relative surface velocity to any manual slide of the opening. Switch it off to isolate the air and gravity effects. The readouts distinguish the speed seen from Earth, the speed seen from the Moon, and motion relative to blue.
+Air moves toward the entrance on Earth. A widening jet emerges on the lunar side. It pulls nearby particles toward the local air velocity and decays over two object lengths. Set **Jet speed vs. air** to zero to isolate the entrance flow. The entrance is fixed to the Earth platform. The exit camera follows the lunar surface. **Earth–Moon motion** adds the relative surface velocity to any manual slide of the opening. Switch it off to isolate the air and gravity effects. The readouts distinguish the speed seen from Earth, the speed seen from the Moon, and motion relative to blue.
 
 The default is a simplified aligned example. The lunar site moves at the Moon's mean orbital speed of 1,022 m/s minus about 4.6 m/s for near-side rotation. The Earth site moves in the same direction at 465.1 m/s, giving **552.3 m/s** of relative motion before manual slide. See [NASA's Moon Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html) for the orbit, radius and rotation period, and [The Rotating Earth](https://pwg.gsfc.nasa.gov/stargaze/Srotfram1.htm) for equatorial speed.
 
@@ -47,18 +47,26 @@ The default is a simplified aligned example. The lunar site moves at the Moon's 
 
 - Switch between light and dark with the sun or moon in the top bar. Your browser remembers the choice when local storage is available.
 - Click the graph or scrub the timeline to seek. Space plays or pauses when focus is outside a control. The left and right arrows step one frame.
-- **Loop length** sets real seconds at 1×, including the end hold. **More settings → Timing and precision** controls simulated milliseconds, sampling and solver resolution.
-- The square defaults to 80 × 80 particles. Settings support 12–160 particles per side and speeds up to 2,000 m/s. Large runs can take longer to calculate than to play. The simulator rejects combinations above its work budget.
-- **Save** and **Load** use local JSON files in the Portal Debate 1 format. They contain settings, comparison mode and playback rate. No settings are uploaded.
+- **Opening** shows the clear width in millimetres and as a percentage of object size. **More settings → Opening and alignment** also sets the offset. Try a 55% opening with a 20% offset and sand. **Barrier contacts** counts distinct particles that touched the floor or a rim.
+- **Playback loop** sets real seconds at 1×, including the end hold. Under **More settings → Timing and precision**, disable **Auto duration** to simulate up to 10,000 ms. For long flights the timeline can expand the initial transfer. A dashed mark shows the scale change. Turn off **Expand transfer** for uniform time steps between frames.
+- The square defaults to 80 × 80 particles. Settings support 12–160 particles per side and speeds up to 2,000 m/s. Large runs can take longer to calculate than to play. The worker stops at 650 million particle steps per case. Long, dense or jammed runs can reach this limit.
+- **Save** and **Load** use local JSON files in the Portal Mechanics Lab 1 format. Older Portal Debate 1 settings still load, with defaults for new controls and the new can gauge. They contain settings, comparison mode and playback rate. No settings are uploaded.
 - Switching scenarios selects a starting exit angle and preserves the active rule. The three example buttons load complete presets.
 
 ## What is modeled
 
 The 2D solver uses millimetres and milliseconds, so one millimetre per millisecond equals one metre per second. The source and destination have separate local tangent and normal axes. The equations live in [geometry.js](src/geometry.js). The vertical axis points up until coordinates are converted to screen pixels.
 
-The square, tube and can use a lattice of unit masses linked by damped springs. Bonds beyond yield can change rest length. The color scale estimates accumulated permanent bond change at a particle, divided by eight. The can and loose sand use disk contact. A spatial hash limits contact checks to nearby cells.
+Only the illuminated segment can transfer a particle. The solver sweeps each particle against the solid end caps and checks its tangent position at crossing. Beyond the caps, material can miss the opening entirely. Floor launch has solid ground outside the mouth. Each particle transfers once. Bonds continue to act across the seam.
 
-This is a teaching model for hypothetical rules. There is no experimental calibration, fracture model or fluid solver. The Moon scenario uses a prescribed air stream on the entrance side and reduced gravity at the exit. Each particle crosses an infinite plane at most once. Connected particles on opposite sides still interact in unfolded coordinates. Only the crush plate acts as an exit obstacle. For the stick its minimum distance is one stick length. Extreme combinations can cause overlap or take particles outside the camera view.
+- Square and tube particles have damped springs with adjustable plasticity. Non-neighboring regions repel on contact. A buffered spatial hash reuses nearby pairs during common translation.
+- The can is an open cross-section with a recessed lid, rolled edges, shoulders and a domed base. Stretch springs and angular hinges let the sidewalls buckle and retain creases. Gauge controls bending resistance. Colors estimate accumulated permanent deformation.
+- Sand uses frictional disk contacts. Configure slope, spacing, seed, friction, rebound and cohesion. A fixed seed gives all cases the same initial pile.
+- The sensor housing has self-contact between nonadjacent stations. Internal springs use axial compression resistance and travel stops.
+
+**Approximate free flight** skips uniform approaches and advances clear trajectories under gravity. A connected body can transition to rigid motion once deformation rates are small, or after a longer transient beyond the normal run. This retains the deformed shape and bulk motion but suppresses residual vibration. The stick must first settle. Dry grains use independent trajectories and short impulse steps for possible collisions. Near the rims, plate or lunar jet, the detailed solver resumes. Turn free flight off to integrate continuously.
+
+This teaching model uses hypothetical velocity rules, soft contacts and prescribed airflow. It does not simulate fracture, calibrated material strength or compressible gas dynamics. Extreme loads can cause overlap.
 
 ## Development
 
@@ -67,6 +75,7 @@ Use Node.js 20 or newer. Edit the files under `src/` and rebuild the checked-in 
 ```sh
 npm run build
 npm test
+node tools/benchmark.js
 ```
 
 The build and physics tests only use Node built-ins. For the browser suite, install the pinned development dependency and use an installed Chromium executable.
@@ -76,4 +85,4 @@ npm ci
 CHROME_PATH=/usr/bin/chromium npm run test:browser
 ```
 
-The tests cover the crossing equations, object and scenario combinations, particle conservation, screen positions, scrubbing, loop timing, settings round trips and phone-width layout. Browser checks cover the original square orientation, aligned floor exits, partial sensor transfer, three sets of heat squares, theme switching and the Earth–Moon controls.
+The physics tests cover all objects, scenarios and cases, including off-axis misses, rim impacts, folding, self-contact, lunar airflow and extended flight. Chromium checks the rendered scene, synchronized switching, playback, settings, long runs and phone layouts. The benchmark reports median computation time over three runs without rendering.

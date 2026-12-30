@@ -64,12 +64,17 @@ export function layout(p, w, h, comparison = false, frames = []) {
   let k = Math.min((divider * 0.624) / L, (sourceBox.h * (comparison ? 0.63 : 0.55)) / a.height);
   // Falling material can spread on the entrance side; keep the whole
   // source in view, even if another case is already through.
-  if (p.object !== 'sensor') {
-    let span = L * 0.5;
+  {
+    let span = Math.max(a.half + a.rim, L * 0.5 + Math.abs(a.offset));
     for (const f of frames)
       if (f.fraction < 1)
         for (let j = 0; j < f.data.length; j += 4)
-          if (!f.data[j + 3]) span = Math.max(span, Math.abs(f.data[j]) + L / p.resolution);
+          if (!f.data[j + 3])
+            span = Math.max(
+              span,
+              Math.abs(f.data[j]) +
+                (p.object === 'sensor' ? (L / p.cells) * 0.53 : L / p.resolution),
+            );
     k = Math.min(k, (divider * 0.46) / span);
   }
   const t = frames[0]?.t || 0;
@@ -78,7 +83,7 @@ export function layout(p, w, h, comparison = false, frames = []) {
   // the actual extents. Keep the bounds stable during the initial approach.
   const plate = p.scene === 'plate';
   const length = plate ? Math.max(p.stop, p.object === 'sensor' ? L : 0) : L * 1.3;
-  const half = L * 0.81;
+  const half = a.half + a.rim;
   let minX = at[0] - half * a.sin - 0.13 * L,
     maxX = at[0] + half * a.sin + 0.13 * L;
   let minY = at[1] - half * a.cos - 0.14 * L,
@@ -101,6 +106,25 @@ export function layout(p, w, h, comparison = false, frames = []) {
     minY = Math.min(minY, bounds.minY - L * 0.06);
     maxX = Math.max(maxX, bounds.maxX + L * 0.06);
     maxY = Math.max(maxY, bounds.maxY + L * 0.06);
+  }
+  // A long flight can put the portal kilometres away. Follow the object
+  // in single view, retaining shared bounds throughout comparisons.
+  let distance = 0;
+  if (!comparison && frames[0]?.fraction === 1) {
+    const bounds = envelope(p, frames[0]);
+    const [cx, cy] = bounds.center;
+    const range = Math.hypot(cx - at[0], cy - at[1]);
+    if (range > L * 4) {
+      distance = range;
+      const pad = Math.max(
+        0.24 * L,
+        0.12 * Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY),
+      );
+      minX = Math.min(cx - 1.2 * L, bounds.minX - pad);
+      maxX = Math.max(cx + 1.2 * L, bounds.maxX + pad);
+      minY = Math.min(cy - 0.9 * L, bounds.minY - pad);
+      maxY = Math.max(cy + 0.9 * L, bounds.maxY + pad);
+    }
   }
   const padX = compact ? 8 : 24;
   const top = comparison ? 8 : compact ? 36 : 44;
@@ -125,6 +149,7 @@ export function layout(p, w, h, comparison = false, frames = []) {
     source,
     dest,
     project,
+    distance,
     k,
     q,
     divider,

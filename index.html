@@ -3,10 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Portal Debate · Particle simulator</title>
+    <title>Portal Mechanics Lab</title>
     <meta
       name="description"
-      content="Run a moving portal experiment. Compare three velocity rules using particles, grains and a spring accelerometer."
+      content="Compare three velocity rules for moving portals with deformable objects, sand and accelerometers."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 38' fill='none' stroke-width='4'%3E%3Cellipse cx='13' cy='19' rx='8' ry='16' transform='rotate(24 13 19)' stroke='%23ff7b19'/%3E%3Cellipse cx='27' cy='19' rx='8' ry='16' transform='rotate(24 27 19)' stroke='%231469fc'/%3E%3C/svg%3E"
     />
     <style>
 :root {
@@ -1451,6 +1455,80 @@ input[type='range'] {
     height: 150px;
   }
 }
+.hint {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--dim);
+  margin: 3px 0 6px;
+}
+.caseTools,
+.caseTools label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.caseTools label {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--dim);
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.caseTools input {
+  margin: 0;
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+}
+@media (max-width: 680px) {
+  .caseTools {
+    gap: 6px;
+  }
+  .caseTools label {
+    font-size: 11px;
+  }
+}
+@media (max-width: 405px) {
+  .caseTools {
+    width: 100%;
+    justify-content: space-between;
+    padding: 2px 4px;
+  }
+  #compare {
+    font-size: 11px;
+    gap: 6px;
+    padding: 4px 7px;
+  }
+  .rules {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 405px) {
+  h1 {
+    font-size: 16px;
+    letter-spacing: -0.55px;
+  }
+  .brand {
+    gap: 6px;
+  }
+  .bar nav button {
+    padding: 6px;
+  }
+}
+@media (max-width: 360px) {
+  h1 {
+    font-size: 15px;
+  }
+  .brand svg {
+    width: 24px;
+  }
+  .bar nav button {
+    padding: 4px;
+  }
+}
 </style>
   </head>
   <body>
@@ -1479,7 +1557,7 @@ input[type='range'] {
               stroke-width="4"
             />
           </svg>
-          <h1>Portal Debate</h1>
+          <h1>Portal Mechanics Lab</h1>
           <span>Particle simulator</span>
         </div>
         <nav aria-label="Project">
@@ -1495,7 +1573,12 @@ input[type='range'] {
       <section class="stage card" aria-label="Experiment">
         <div class="tabrow">
           <div class="rules" aria-label="Velocity rule" role="group"></div>
-          <button id="compare" data-icon="compare" aria-pressed="false">Compare</button>
+          <div class="caseTools">
+            <label title="Keep the current time when switching cases or objects"
+              ><input type="checkbox" id="syncTime" checked /> Sync time</label
+            >
+            <button id="compare" data-icon="compare" aria-pressed="false">Compare</button>
+          </div>
         </div>
         <p id="ruleNote"></p>
         <div id="window">
@@ -1596,7 +1679,7 @@ input[type='range'] {
         </div>
         <section class="examples" aria-label="Example runs">
           <h3>Try a setup</h3>
-          <p>Start a new run with preset settings.</p>
+
           <button data-demo="can">
             <span><b>Crush a can</b><small>B · Watch the walls buckle</small></span>
           </button>
@@ -1664,110 +1747,75 @@ input[type='range'] {
         <button data-icon="close" aria-label="Close help" class="close"></button>
       </div>
       <div class="copy">
-        <h3>What should a moving portal do?</h3>
+        <h3>At the crossing</h3>
         <p>
-          Watch the orange opening sweep over a resting square. Does the square come out still, or
-          does it launch? Use <b>Compare</b> to try the same experiment under three different
-          assumptions.
-        </p>
-        <ol>
-          <li>
-            <b>A · Platform.</b> Each particle keeps its velocity in the original room. A particle
-            moving down before crossing still moves down immediately afterward.
-          </li>
-          <li>
-            <b>B · Object.</b> The portal rotates the entire velocity field into the new frame. A
-            common boost changes the motion of the group while preserving differences in velocity
-            between its parts in their rotated coordinates.
-          </li>
-          <li>
-            <b>C · Blue exit.</b> Every crossing particle immediately matches the blue portal’s
-            velocity. Set <b>Blue portal slide</b> to 30 m/s to distinguish this from A for a
-            resting particle.
-          </li>
-        </ol>
-        <h3>Experiments to try</h3>
-        <p>
-          Choose <b>Can + Crush plate</b> in B to see the walls fold. Try
-          <b>Sand + Moon portal</b> for loose grains in a stream of air, or
-          <b>Stick + Floor launch</b> in C for a sudden stop. A spring measures acceleration along
-          one axis. The orange mass can keep moving after the housing stops.
+          <b>A · Platform</b> keeps velocity in the original room. <b>B · Object</b> rotates the
+          approach motion and preserves internal relative velocities. <b>C · Blue exit</b> sets
+          velocity equal to blue’s.
         </p>
         <p>
-          Click a particle to see its velocity just before and after crossing. Click the graph to
-          jump to a time. Use Space to play or pause and the arrow keys to move one frame. Save and
-          Load use local JSON files.
+          Only the lit segment transfers particles. The end caps block them. Outside the caps, a
+          particle can miss the entrance or hit the floor. Each particle crosses once. Negative exit
+          velocity can carry it behind blue.
         </p>
-        <h3>What moves on the Moon?</h3>
+        <h3>Inspect a run</h3>
         <p>
-          The right-hand camera follows the lunar surface. The default example aligns the orbit with
-          Earth's equatorial rotation, using a near-side lunar site. Orbital motion of 1,022 m/s
-          minus lunar rotation of 4.6 m/s and Earth rotation of 465.1 m/s gives 552.3 m/s to the
-          right. This is a simplified orientation, not a prediction for a date or location.
+          Click a particle for its crossing velocities. Click the graph to seek. Space toggles
+          playback. Arrow keys step one frame. Compare shares a clock and scale. Sync time keeps the
+          timestamp when switching cases. A different duration uses the nearest available frame.
+          Turn sync off to restart on each switch.
         </p>
         <p>
-          The orbital direction is measured counterclockwise from right. Site speeds are signed
-          projections in the simulation plane. A manual slide adds velocity along the opening. The
-          program combines these as vectors, independently of the air stream. See
+          Opening width and offset are percentages of the object’s size. More settings controls
+          simulated time. Playback loop sets real seconds at 1×. Save and Load use local settings
+          files.
+        </p>
+        <h3>Materials and sensors</h3>
+        <p>
+          Springs link the square and tube across the opening. The can bends at plastic hinges. Sand
+          grains repel on contact and can stick together. Warm colors estimate permanent
+          deformation.
+        </p>
+        <p>
+          Each stick cell has a mass between two segmented springs. Red shows axial load magnitude
+          on a logarithmic scale. Positive points toward sensor 1. Peak holds the maximum since
+          launch. Travel stops limit readings.
+        </p>
+        <h3>Earth and Moon</h3>
+        <p>
+          The exit camera follows the Moon. Default relative speed is 1,022 − 4.6 − 465.1 = 552.3
+          m/s. Orbit direction is counterclockwise from right. Portal slide adds motion along the
+          opening.
+        </p>
+        <p>
+          Air accelerates material toward orange. The jet expands and weakens over two object
+          lengths beyond blue. Jet speed is a percentage of entrance air speed.
+        </p>
+        <p>
           <a
             href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html"
             target="_blank"
             rel="noreferrer"
-            >NASA's Moon Fact Sheet</a
+            >NASA Moon data</a
           >
-          and
+          ·
           <a
             href="https://pwg.gsfc.nasa.gov/stargaze/Srotfram1.htm"
             target="_blank"
             rel="noreferrer"
-            >The Rotating Earth</a
-          >.
+            >Earth rotation</a
+          >
         </p>
-        <h3>Reading the scene</h3>
+        <h3>Limits</h3>
         <p>
-          The dotted trail follows the center of the material on the blue side. The arrow shows its
-          current velocity in the destination surface frame. The camera fits the moving material.
-          Compare uses a common exit scale and origin for all cases at each instant.
-        </p>
-        <h3>Model limits</h3>
-        <p>
-          These are hypothetical rules, not established physics. Bonds connect neighboring particles
-          even across the opening. They can change velocity immediately after transfer. Colors
-          estimate permanent bond deformation, not calibrated material stress. The can is a thin 2D
-          section. Sand uses frictional disk contacts. Only the crush plate blocks the outgoing
-          object.
-        </p>
-        <p>
-          The portals are unlimited planes. Each particle crosses once. Negative outward motion can
-          take it behind the blue plane. The Moon scene models drag toward an air stream and reduced
-          exit gravity, without a fluid solver. Each stick cell has a sliding proof mass between two
-          springs. Every spring node, mass section and casing station has its own velocity and
-          crosses independently. The casing bends and stretches in the plane. Transverse guides keep
-          the mass on its track. The plate distance for the stick is at least one stick length.
-        </p>
-        <h3>Reading the stick</h3>
-        <p>
-          Sensor 1 leads. Select a numbered square to highlight its cell and graph the signed axial
-          reading. The estimate comes from the mass offset and spring frequency. A positive value
-          points toward the nose. The cells detect axial load, not sideways acceleration or constant
-          speed. Static gravity registers about 1 g on a supported vertical stick and free fall
-          tends toward 0 g.
-        </p>
-        <p>
-          Red intensity shows magnitude on a logarithmic scale. Switch Live to Peak to hold each
-          sensor’s largest magnitude up to the current time, including solver steps between frames.
-          Change the scale and number of cells in More settings. Contact with a travel stop limits
-          the measurement. These are simulated, uncalibrated instruments.
-        </p>
-        <p>
-          The view fits typical runs. Extreme settings can cause overlap, transport outside the view
-          or slow calculations. Turn down the zoom or shorten simulated time if needed. The playback
-          clock can wait for the first calculation to finish.
+          This 2D model uses hypothetical transfer rules, soft contacts and prescribed air flow.
+          Extreme loads may cause overlap. Free flight can suppress vibration. Turn it off for
+          continuous integration. Dense runs stop at the solver’s work limit.
         </p>
       </div>
     </dialog>
     <script type="module">
-const WORKER_SOURCE="// The lab is the Earth entrance platform frame. Velocities are constant over\n// the few milliseconds of a run. All angles are measured from horizontal.\nfunction geometry(p) {\n  const sweep = ['press', 'plate'].includes(p.scene) ? p.speed : 0;\n  const direction = p.scene === 'floor' ? -1 : 1;\n  const sin = Math.sin((p.angle * Math.PI) / 180),\n    cos = Math.cos((p.angle * Math.PI) / 180);\n  const lunar = p.scene === 'moon' && p.orbitalMotion;\n  const bearing = (p.bearing * Math.PI) / 180;\n  // Speeds of the two sites projected into the simulated plane. The signed\n  // spin at the sub-Earth point opposes the Moon's orbital direction.\n  const driftX = lunar ? (p.orbit + p.lunarSpin) * Math.cos(bearing) - p.earthSpin : 0;\n  const driftY = lunar ? (p.orbit + p.lunarSpin) * Math.sin(bearing) : 0;\n  const blueX = driftX + p.slide * sin,\n    blueY = driftY - p.slide * cos;\n  const relativeSpeed = Math.hypot(blueX, blueY + sweep);\n  const height = p.size + p.gap;\n  const entry = (t) => direction * Math.max(0, height - sweep * t);\n  const source = (x, z, t) => [x, entry(t) + direction * z];\n  // Local camera follows the destination surface, not a sliding portal.\n  const destination = (x, z, t) => [\n    (x + p.slide * t) * sin + z * cos,\n    -(x + p.slide * t) * cos + z * sin,\n  ];\n  const labPosition = (x, z, t) => {\n    const [X, Y] = destination(x, z, t);\n    return [X + driftX * t, Y + driftY * t];\n  };\n  const incoming = (u, v) => [u, direction * (v - sweep)];\n  const outgoing = (u, v) => [blueX + u * sin + v * cos, blueY - u * cos + v * sin];\n  function cross(u, v) {\n    if (p.rule === 'B') return [u, v];\n    if (p.rule === 'C') return [0, 0];\n    const [vx, vy] = incoming(u, v);\n    // First subtract the full blue velocity in the same lab frame, then\n    // project onto the exit axes. Never add orbital speed to air speed.\n    return [(vx - blueX) * sin - (vy - blueY) * cos, (vx - blueX) * cos + (vy - blueY) * sin];\n  }\n  return {\n    sweep,\n    direction,\n    sin,\n    cos,\n    height,\n    entry,\n    source,\n    destination,\n    labPosition,\n    incoming,\n    outgoing,\n    cross,\n    driftX,\n    driftY,\n    blueX,\n    blueY,\n    relativeSpeed,\n  };\n}\n\nfunction plan(p) {\n  const sensor = p.object === 'sensor';\n  const L = p.size,\n    h = L / p.resolution;\n  const extra = p.scene === 'plate' ? L * 0.7 + Math.max(p.stop, sensor ? L : 0) : L * 1.525;\n  const flight = (L + p.gap + extra) / p.speed;\n  const air = p.scene === 'moon' ? 1 / p.air : 0;\n  const response = sensor ? Math.min(3, 900 / p.spring) : 0;\n  const duration = p.fit ? Math.min(100, flight + air + response) : p.duration;\n  const frames = p.samples,\n    interval = duration / (frames - 1);\n  const axes = geometry(p);\n  const slip = p.rule === 'A' ? Math.hypot(axes.blueX, axes.blueY) : 0;\n  const rate = sensor\n    ? Math.max(p.spring * 1.4, (((p.railSpeed + p.speed + slip) * 16 * p.cells) / L) * 3.5, 30)\n    : (p.stiffness + p.speed + slip + p.gravity * duration * 0.001) / (h * p.steps);\n  const iterations = Math.max(1, Math.ceil(rate * interval));\n  return { h, frames, interval, duration, iterations, dt: interval / iterations };\n}\n\n// Build compact arrays. The row index increases away from the entrance.\n// The can narrows near the rim and has a small opening in its lid.\nfunction particles(p, h) {\n  const n = p.resolution;\n  const x = [],\n    z = [],\n    from = [],\n    to = [],\n    length = [],\n    diagonal = [];\n  const cells = new Int32Array(n * n).fill(-1);\n  const sand = p.object === 'sand',\n    can = p.object === 'can';\n  for (let r = 0; r < n; r++) {\n    const y = r / (n - 1);\n    const width = 0.27 - 0.048 * Math.max(0, 1 - y * 10) - 0.035 * Math.max(0, y * 12 - 11);\n    const edge = Math.round(n * width);\n    for (let col = 0; col < n; col++) {\n      const a = col + 0.5 - n / 2;\n      const rim = Math.max(1, Math.min(p.shell, Math.floor(n / 7)));\n      if (\n        p.object === 'tube' &&\n        Math.min(r, n - 1 - r, col, n - 1 - col) >= Math.min(p.wall, Math.floor((n - 1) / 2))\n      )\n        continue;\n      if (can) {\n        const lip = r < rim && (a <= 0 || a > n * 0.13);\n        if (Math.abs(a) >= edge || (Math.abs(a) < edge - rim && !lip && n - 1 - r >= rim)) continue;\n      }\n      if (sand && Math.abs(a) > n / 2 - (n - r - 1) * 1.28) continue;\n      const i = x.length;\n      const shift = sand\n        ? (r % 2) * 0.5 - 0.25 + 0.018 * Math.sin(i * 41)\n        : can\n          ? 0.15 * Math.sin(y * 12)\n          : 0;\n      x.push(h * (a + shift));\n      z.push(-p.size - p.gap + h * (0.5 + (n - 1 - r) * (sand ? 0.87 : 1)));\n      if (sand) continue;\n      const cell = r * n + col;\n      cells[cell] = i;\n      function add(pos, diag) {\n        const j = cells[pos];\n        if (j < 0 || j === undefined) return;\n        from.push(i);\n        to.push(j);\n        length.push(Math.hypot(x[i] - x[j], z[i] - z[j]));\n        diagonal.push(+diag);\n      }\n      if (col > 0) add(cell - 1, false);\n      if (r > 0) {\n        add(cell - n, false);\n        if (col > 0) add(cell - n - 1, true);\n        if (col < n - 1) add(cell - n + 1, true);\n      }\n    }\n  }\n  return {\n    x: Float64Array.from(x),\n    z: Float64Array.from(z),\n    from: Int32Array.from(from),\n    to: Int32Array.from(to),\n    length: Float64Array.from(length),\n    diagonal: Uint8Array.from(diagonal),\n  };\n}\n\n// Each disk is inserted after collisions with earlier disks in adjacent cells.\n// Equal and opposite forces give frictional, non-bonded grain and shell contact.\nfunction diskForces(count, h, k, c, mu) {\n  const head = new Int32Array(65536),\n    next = new Int32Array(count);\n  return function collide(x, z, u, v, fx, fz) {\n    head.fill(-1);\n    for (let i = 0; i < count; i++) {\n      const cx = Math.floor(x[i] / h),\n        cy = Math.floor(z[i] / h);\n      for (let a = cx - 1; a <= cx + 1; a++)\n        for (let b = cy - 1; b <= cy + 1; b++) {\n          for (let j = head[(a * 331 + b) & 65535]; j !== -1; j = next[j]) {\n            const dx = x[j] - x[i],\n              dz = z[j] - z[i],\n              squared = dx * dx + dz * dz;\n            if (squared >= h * h) continue;\n            const d = Math.sqrt(squared) || 1e-9,\n              nx = dx / d,\n              nz = dz / d;\n            const du = u[j] - u[i],\n              dv = v[j] - v[i];\n            const pressure = Math.max(0, k * (h - d) - c * (du * nx + dv * nz));\n            const shear = Math.max(\n              -mu * pressure,\n              Math.min(mu * pressure, c * (dv * nx - du * nz)),\n            );\n            const px = pressure * nx + shear * nz,\n              pz = pressure * nz - shear * nx;\n            fx[i] -= px;\n            fz[i] -= pz;\n            fx[j] += px;\n            fz[j] += pz;\n          }\n        }\n      const key = (cx * 331 + cy) & 65535;\n      next[i] = head[key];\n      head[key] = i;\n    }\n  };\n}\n\n// One axial accelerometer per cell. Index 0 is at the back of the stick.\n// Adjacent cells share a housing joint. Each cell has two 6-link springs\n// and a proof mass made of three stiffly coupled nodes between those springs.\n// A node carries its own momentum and its own transfer event.\nfunction sensorSpec(p) {\n  const count = p.cells,\n    pitch = p.size / count,\n    h = pitch / 16;\n  const rail = 16 * count + 1,\n    n = rail + count * 13;\n  const cell = (index) => ({ base: 16 * (count - 1 - index), inner: rail + index * 13 });\n  function describe(i) {\n    if (i < rail) return { cell: Math.max(0, count - 1 - Math.floor(i / 16)), part: 'housing' };\n    const j = (i - rail) % 13;\n    return {\n      cell: Math.floor((i - rail) / 13),\n      part: j < 5 ? 'rear spring' : j > 7 ? 'front spring' : 'proof mass',\n    };\n  }\n  return { count, pitch, h, rail, n, cell, describe };\n}\nfunction accelerometer(p, axes, timing) {\n  const spec = sensorSpec(p),\n    { count, pitch, h, rail, n } = spec;\n  const { frames, iterations, interval, dt } = timing;\n  const moon = p.scene === 'moon',\n    plate = p.scene === 'plate';\n  const omega = (2 * Math.PI * p.spring) / 1000,\n    limit = (pitch * p.travel) / 100;\n  const g0 = -axes.direction * p.gravity * 0.001,\n    g1 = (moon ? p.moonG : p.gravity) * 0.001;\n  const wave = p.railSpeed / h,\n    air = 1 - Math.exp(-p.air * dt);\n  const x = new Float64Array(n),\n    z = x.slice(),\n    u = x.slice(),\n    v = x.slice(),\n    ax = x.slice(),\n    az = x.slice();\n  const home = x.slice(),\n    mass = x.slice(),\n    passed = new Uint8Array(n);\n  const cells = Array.from({ length: count }, (_, i) => spec.cell(i));\n  const peaks = new Float64Array(count),\n    limited = new Uint8Array(count);\n  const links = [],\n    proof = 1.6;\n  for (let i = 0; i < rail; i++) {\n    mass[i] = 1;\n    z[i] = -axes.height + i * h;\n    if (i) links.push([i - 1, i, wave ** 2, 0.52 * wave]);\n  }\n  for (const { base, inner } of cells) {\n    let prev = base + 1;\n    for (let j = 0; j < 13; j++) {\n      const i = inner + j,\n        isMass = j >= 5 && j <= 7;\n      mass[i] = isMass ? proof / 3 : proof * 0.006;\n      z[i] = z[base + j + 2];\n      home[i] = x[i] = isMass ? 0 : (j % 2 ? 1 : -1) * 0.135 * pitch;\n      if (j === 6 || j === 7) links.push([prev, i, mass[i] * wave ** 2, 0.52 * wave * mass[i]]);\n      else\n        links.push([\n          prev,\n          i,\n          3 * proof * omega ** 2,\n          0.24 * Math.sqrt(3 * proof * omega ** 2 * mass[i]),\n        ]);\n      prev = i;\n    }\n    links.push([\n      prev,\n      base + 15,\n      3 * proof * omega ** 2,\n      0.24 * Math.sqrt(3 * proof * omega ** 2 * mass[prev]),\n    ]);\n  }\n  // A flat link table keeps the substep loop allocation-free.\n  const bonds = Float64Array.from(links.flat());\n  v.fill(moon ? 0 : p.speed);\n  let elapsed = 0,\n    frame = 0,\n    total = 0,\n    hit = false,\n    passedMass = 0;\n  const fullMass = mass.reduce((a, b) => a + b);\n  function step(events) {\n    elapsed += dt;\n    ax.fill(0);\n    az.fill(0);\n    for (let j = 0; j < bonds.length; j += 4) {\n      const i = bonds[j],\n        k = bonds[j + 1],\n        stiff = bonds[j + 2],\n        drag = bonds[j + 3];\n      const delta = z[k] - z[i];\n      let force = (delta - h) * stiff + (v[k] - v[i]) * drag;\n      // Coil turns resist being compressed through one another.\n      if (delta < h * 0.15)\n        force += Math.min(mass[i], mass[k]) * wave * wave * (delta - h * 0.15) * 0.45;\n      az[i] += force;\n      az[k] -= force;\n      if (k < rail && i < rail) {\n        const shear = (x[k] - x[i]) * stiff + (u[k] - u[i]) * drag;\n        ax[i] += shear;\n        ax[k] -= shear;\n      }\n    }\n    for (let index = 0; index < count; index++) {\n      const { base, inner } = cells[index];\n      // Transverse guides couple each part to its local section of casing.\n      for (let j = 0; j < 13; j++) {\n        const i = inner + j,\n          k = base + 2 + j;\n        const guide =\n          mass[i] * (wave * wave * 0.18 * (x[k] - x[i] + home[i]) + 0.42 * wave * (u[k] - u[i]));\n        ax[i] += guide;\n        ax[k] -= guide;\n      }\n      const mid = inner + 6,\n        track = base + 8;\n      const off = z[mid] - z[track],\n        speed = v[mid] - v[track];\n      let force = 2 * proof * p.damping * omega * speed;\n      if (Math.abs(off) > limit) {\n        limited[index] = 1;\n        force +=\n          proof * (0.08 * wave * wave * (off - Math.sign(off) * limit) + 0.16 * wave * speed);\n      }\n      for (let j = -1; j <= 1; j++) {\n        az[mid + j] -= force / 3;\n        az[track + j] += force / 3;\n      }\n      peaks[index] = Math.max(peaks[index], Math.min(limit, Math.abs(off)) * omega * omega * 1000);\n    }\n    const baseZ = axes.sweep * elapsed - axes.height;\n    for (let i = 0; i < n; i++) {\n      const out = passed[i];\n      u[i] += dt * (ax[i] / mass[i] + (out ? g1 * axes.cos : 0));\n      v[i] += dt * (az[i] / mass[i] + (out ? -g1 * axes.sin : g0));\n      if (moon && !out) v[i] += (p.speed - v[i]) * air;\n      x[i] += dt * u[i];\n      z[i] += dt * v[i];\n      if (!out && (axes.sweep || moon) && z[i] < baseZ) {\n        z[i] = baseZ;\n        v[i] = Math.max(axes.sweep, v[i]);\n      }\n      if (!out && z[i] >= 0) {\n        const before = axes.incoming(u[i], v[i]),\n          normalIn = v[i],\n          oldU = u[i];\n        const remainder = v[i] > 0 ? Math.min(dt, z[i] / v[i]) : 0;\n        [u[i], v[i]] = axes.cross(u[i], v[i]);\n        x[i] += (u[i] - oldU) * remainder;\n        z[i] = v[i] * remainder;\n        passed[i] = 1;\n        total++;\n        passedMass += mass[i];\n        events.push({\n          i,\n          time: elapsed - remainder,\n          before,\n          after: axes.outgoing(u[i], v[i]),\n          normalIn,\n          normalOut: v[i],\n        });\n      }\n      if (plate && passed[i] && z[i] >= Math.max(p.size, p.stop)) {\n        z[i] = Math.max(p.size, p.stop);\n        v[i] = Math.min(v[i], 0);\n        hit = true;\n      }\n    }\n  }\n  function sample() {\n    if (frame >= frames) return null;\n    const events = [];\n    if (frame) for (let j = 0; j < iterations; j++) step(events);\n    const data = new Float32Array(n * 4);\n    let wx = 0,\n      wz = 0;\n    for (let i = 0; i < n; i++) {\n      if (!Number.isFinite(x[i] + z[i] + u[i] + v[i]) || Math.abs(z[i]) + Math.abs(x[i]) > 1e7)\n        throw Error('The sensor exceeded its stable range. Lower speed or use fewer cells.');\n      data[4 * i] = x[i];\n      data[4 * i + 1] = z[i];\n      data[4 * i + 3] = passed[i];\n      if (passed[i]) {\n        wx += mass[i] * u[i];\n        wz += mass[i] * v[i];\n      }\n    }\n    const offsets = cells.map(({ base, inner }) =>\n      Math.max(-limit, Math.min(limit, z[inner + 6] - z[base + 8])),\n    );\n    const readings = offsets.map((d) => -omega * omega * d * 1000);\n    for (let k = 0; k < count; k++) peaks[k] = Math.max(peaks[k], Math.abs(readings[k]));\n    const along = total ? wx / passedMass : 0,\n      normal = total ? wz / passedMass : 0;\n    const tangent = total ? along + p.slide : 0;\n    const t = frame * interval;\n    return {\n      frame: frame++,\n      t,\n      data,\n      total,\n      events,\n      normal,\n      tangent,\n      hit,\n      peak: 0,\n      fraction: total === n ? 1 : passedMass / fullMass,\n      relativeSpeed: Math.hypot(along, normal),\n      localSpeed: Math.hypot(tangent, normal),\n      speed: total ? Math.hypot(...axes.outgoing(along, normal)) : 0,\n      width: pitch,\n      clipped: limited.some(Boolean),\n      limited: limited.slice(),\n      offsets,\n      readings,\n      peaks: peaks.slice(),\n      reading: readings[0],\n      offset: offsets[0],\n    };\n  }\n  return { sample, n, timing };\n}\n\n\n\n\n\n// Millimetres, milliseconds, unit particle masses. 1 mm/ms = 1 m/s.\n// Springs across the seam are evaluated on the unfolded portal plane.\nfunction simulation(p) {\n  const axes = geometry(p),\n    timing = plan(p);\n  if (p.object === 'sensor') return accelerometer(p, axes, timing);\n  const { dt, h, frames, iterations, interval } = timing;\n  const { x, z, from, to, length, diagonal } = particles(p, h);\n  const n = x.length,\n    rest = length.slice();\n  const u = new Float64Array(n),\n    v = u.slice(),\n    fx = u.slice(),\n    fz = u.slice(),\n    strain = u.slice();\n  const transferred = new Uint8Array(n);\n  const sand = p.object === 'sand',\n    moon = p.scene === 'moon';\n  const impact = p.scene === 'plate';\n  const wave = p.stiffness / h,\n    k = wave * wave,\n    c = p.drag * wave;\n  const collide = sand || p.object === 'can' ? diskForces(n, h, k, c, sand ? p.friction : 0) : null;\n  const yieldRatio = p.yieldAt / 100,\n    plastic = Math.min(1, p.flow * dt);\n  const minRatio = p.minLength / 100,\n    maxRatio = p.maxLength / 100;\n  const sourceGravity = -axes.direction * 0.001 * p.gravity;\n  const exitGravity = -0.001 * (moon ? p.moonG : p.gravity);\n  const radius = h * 0.5;\n  const barrier = Math.max(0, p.stop - radius);\n  const airResponse = 1 - Math.exp(-p.air * dt);\n  let elapsed = 0,\n    hit = false,\n    total = 0,\n    frame = 0;\n  v.fill(moon ? 0 : p.speed);\n\n  function internalForces() {\n    fx.fill(0);\n    fz.fill(0);\n    if (collide) collide(x, z, u, v, fx, fz);\n    for (let e = 0; e < from.length; e++) {\n      const i = from[e],\n        j = to[e],\n        dx = x[j] - x[i],\n        dz = z[j] - z[i];\n      const d = Math.sqrt(dx * dx + dz * dz) || 1e-12,\n        l = rest[e],\n        dl = d - l;\n      const extra = Math.abs(dl) - l * yieldRatio;\n      if (extra > 0 && plastic) {\n        const relaxed = l + Math.sign(dl) * extra * plastic;\n        rest[e] = Math.min(maxRatio * length[e], Math.max(minRatio * length[e], relaxed));\n        const deformation = Math.abs(rest[e] - l) / (8 * length[e]);\n        strain[i] += deformation;\n        strain[j] += deformation;\n      }\n      const rate = ((u[j] - u[i]) * dx + (v[j] - v[i]) * dz) / d;\n      const force = ((k * dl + c * rate) * (diagonal[e] ? p.shear : 1)) / d;\n      fx[i] += force * dx;\n      fx[j] -= force * dx;\n      fz[i] += force * dz;\n      fz[j] -= force * dz;\n    }\n  }\n\n  function integrate(events) {\n    elapsed += dt;\n    internalForces();\n    const floor = axes.sweep * elapsed - axes.height + radius;\n    for (let i = 0; i < n; i++) {\n      const outside = transferred[i];\n      const gravity = outside ? exitGravity * axes.sin : sourceGravity;\n      u[i] += dt * (fx[i] - (outside ? exitGravity * axes.cos : 0));\n      v[i] += dt * (gravity + fz[i]);\n      if (!outside && moon) v[i] += (p.speed - v[i]) * airResponse;\n      x[i] += dt * u[i];\n      z[i] += dt * v[i];\n      if (!outside && (axes.sweep || moon) && z[i] < floor) {\n        z[i] = floor;\n        v[i] = Math.max(axes.sweep, v[i]);\n        if (sand) u[i] *= Math.max(0, 1 - p.friction * c * dt);\n      }\n      if (!outside && z[i] >= 0) {\n        const before = axes.incoming(u[i], v[i]);\n        const normalIn = v[i],\n          tangentIn = u[i];\n        const remainder = normalIn > 0 ? Math.min(dt, z[i] / normalIn) : 0;\n        [u[i], v[i]] = axes.cross(u[i], v[i]);\n        const after = axes.outgoing(u[i], v[i]);\n        x[i] += (u[i] - tangentIn) * remainder;\n        z[i] = v[i] * remainder;\n        // A transfer is a single event, even for a negative outgoing normal.\n        transferred[i] = 1;\n        total++;\n        events.push({ i, time: elapsed - remainder, before, after, normalIn, normalOut: v[i] });\n      }\n      if (impact && transferred[i] && z[i] >= barrier) {\n        hit = true;\n        z[i] = barrier;\n        v[i] = Math.min(0, v[i]);\n        if (sand) u[i] *= Math.max(0, 1 - p.friction * c * dt);\n      }\n    }\n  }\n\n  function sample() {\n    if (frame >= frames) return null;\n    const events = [];\n    if (frame > 0) for (let j = 0; j < iterations; j++) integrate(events);\n    const t = frame * interval;\n    const data = new Float32Array(n * 4);\n    let peak = 0,\n      sumU = 0,\n      sumV = 0,\n      minX = Infinity,\n      maxX = -Infinity;\n    for (let i = 0; i < n; i++) {\n      if (!Number.isFinite(x[i] + z[i] + u[i] + v[i]) || Math.abs(x[i]) + Math.abs(z[i]) > 1e7)\n        throw Error('The simulation diverged. Reduce the speed or the solver safety factor.');\n      const index = i * 4;\n      data[index] = x[i];\n      data[index + 1] = z[i];\n      data[index + 2] = strain[i];\n      data[index + 3] = transferred[i];\n      peak = Math.max(peak, strain[i]);\n      minX = Math.min(minX, x[i]);\n      maxX = Math.max(maxX, x[i]);\n      if (transferred[i]) {\n        sumU += u[i];\n        sumV += v[i];\n      }\n    }\n    const normal = total ? sumV / total : 0;\n    const along = total ? sumU / total : 0;\n    const speed = total ? Math.hypot(...axes.outgoing(along, normal)) : 0;\n    const localSpeed = total ? Math.hypot(along + p.slide, normal) : 0;\n    const relativeSpeed = total ? Math.hypot(along, normal) : 0;\n    return {\n      frame: frame++,\n      t,\n      events,\n      data,\n      total,\n      normal,\n      speed,\n      peak,\n      width: maxX - minX + h,\n      fraction: total / n,\n      localSpeed,\n      relativeSpeed,\n      tangent: total ? along + p.slide : 0,\n      hit,\n    };\n  }\n  return { sample, n, timing };\n}\n\n\n\nself.onmessage = ({ data: settings }) => {\n  try {\n    const run = simulation(settings);\n    const cost = run.n * run.timing.iterations * run.timing.frames;\n    if (cost > 400000000)\n      throw Error(\n        'This combination requires too many steps. Shorten simulated time, increase speed with automatic timing, or use fewer particles.',\n      );\n    let f;\n    while ((f = run.sample())) {\n      self.postMessage(f, [f.data.buffer]);\n    }\n  } catch (error) {\n    self.postMessage({ error: error.message });\n  }\n};\n";
+const WORKER_SOURCE="// The lab is the Earth entrance platform frame. Velocities are constant over\n// each run. All angles are measured from horizontal.\nfunction geometry(p) {\n  const sweep = ['press', 'plate'].includes(p.scene) ? p.speed : 0;\n  const direction = p.scene === 'floor' ? -1 : 1;\n  const sin = Math.sin((p.angle * Math.PI) / 180),\n    cos = Math.cos((p.angle * Math.PI) / 180);\n  const lunar = p.scene === 'moon' && p.orbitalMotion;\n  const bearing = (p.bearing * Math.PI) / 180;\n  // Speeds of the two sites projected into the simulated plane. The signed\n  // spin at the sub-Earth point opposes the Moon's orbital direction.\n  const driftX = lunar ? (p.orbit + p.lunarSpin) * Math.cos(bearing) - p.earthSpin : 0;\n  const driftY = lunar ? (p.orbit + p.lunarSpin) * Math.sin(bearing) : 0;\n  const blueX = driftX + p.slide * sin,\n    blueY = driftY - p.slide * cos;\n  const relativeSpeed = Math.hypot(blueX, blueY + sweep);\n  const height = p.size + p.gap;\n  const half = (p.size * p.opening) / 200;\n  const rim = p.size * 0.065;\n  const offset = (p.size * p.offset) / 100;\n  const entry = (t) => direction * Math.max(0, height - sweep * t);\n  const source = (x, z, t) => [x, entry(t) + direction * z];\n  // Local camera follows the destination surface, not a sliding portal.\n  const destination = (x, z, t) => [\n    (x + p.slide * t) * sin + z * cos,\n    -(x + p.slide * t) * cos + z * sin,\n  ];\n  const labPosition = (x, z, t) => {\n    const [X, Y] = destination(x, z, t);\n    return [X + driftX * t, Y + driftY * t];\n  };\n  const incoming = (u, v, time = 0) => [\n    u,\n    direction * (v - (time * sweep <= height + 1e-8 ? sweep : 0)),\n  ];\n  const outgoing = (u, v) => [blueX + u * sin + v * cos, blueY - u * cos + v * sin];\n  function cross(u, v, time = 0) {\n    if (p.rule === 'B') return [u, v];\n    if (p.rule === 'C') return [0, 0];\n    const [vx, vy] = incoming(u, v, time);\n    // First subtract the full blue velocity in the same lab frame, then\n    // project onto the exit axes. Never add orbital speed to air speed.\n    return [(vx - blueX) * sin - (vy - blueY) * cos, (vx - blueX) * cos + (vy - blueY) * sin];\n  }\n  return {\n    sweep,\n    direction,\n    sin,\n    cos,\n    height,\n    half,\n    rim,\n    offset,\n    entry,\n    source,\n    destination,\n    labPosition,\n    incoming,\n    outgoing,\n    cross,\n    driftX,\n    driftY,\n    blueX,\n    blueY,\n    relativeSpeed,\n  };\n}\n\nfunction plan(p) {\n  const sensor = p.object === 'sensor';\n  const L = p.size,\n    h = L / p.resolution;\n  const extra = p.scene === 'plate' ? L * 0.7 + Math.max(p.stop, sensor ? L : 0) : L * 1.525;\n  const flight = (L + p.gap + extra) / p.speed;\n  const air = p.scene === 'moon' ? 1 / p.air : 0;\n  const response = sensor ? Math.min(3, 900 / p.spring) : 0;\n  const window = Math.min(10000, flight + air + response);\n  const duration = p.fit ? window : p.duration;\n  // Keep the transfer visible even when the flight lasts several seconds.\n  // All cases share these timestamps. The two portions are individually linear.\n  const frames = p.samples,\n    last = frames - 1;\n  const split = p.focus && duration > 3 * window ? Math.round(last * 0.55) : 0;\n  const interval = split ? window / split : duration / last;\n  const timeAt = (i) =>\n    i === last\n      ? duration\n      : split && i > split\n        ? window + ((i - split) * (duration - window)) / (last - split)\n        : i * interval;\n  const axes = geometry(p);\n  const slip = p.rule === 'A' ? Math.hypot(axes.blueX, axes.blueY) : 0;\n  // Bound motion per step and spring stability independently. Translation\n  // through an empty gate does not increase a spring's natural frequency.\n  const travel =\n    p.speed * Math.max(1, p.scene === 'moon' ? p.jet * 0.01 : 1) +\n    slip +\n    p.gravity * window * 0.001;\n  const springLimit = Math.min(p.steps, 0.28 / (1 + Math.max(0, p.drag - 0.32) * 1.6));\n  const rate = sensor\n    ? Math.max(p.spring * 1.4, (Math.max(p.railSpeed * 2.6, travel * 3.5) * 16 * p.cells) / L, 30)\n    : Math.max(p.stiffness / springLimit, travel / p.steps) / h;\n  const iterations = Math.max(1, Math.ceil(rate * interval));\n  return {\n    h,\n    frames,\n    interval,\n    duration,\n    iterations,\n    dt: Math.min(1 / rate, interval),\n    window,\n    split,\n    timeAt,\n  };\n}\n\n// Jet envelope is shared by the force field and its streamlines.\nfunction jetWidth(half, z) {\n  return half + 0.22 * z;\n}\nfunction jetSpeed(p, z) {\n  return p.speed * p.jet * 0.01 * Math.max(0, 1 - z / (p.size * 2)) ** 2;\n}\nfunction airField(p, axes) {\n  const extent = 2 * p.size,\n    half = axes.half;\n  return (i, x, z, u, v, out, alpha) => {\n    const d = out ? z[i] : -z[i];\n    if (d < 0 || (out && (!p.jet || d >= extent))) return;\n    const width = jetWidth(half, d),\n      r = x[i] / width;\n    if (Math.abs(r) >= 1) return;\n    const speed = out ? jetSpeed(p, d) : p.speed;\n    const weight = alpha * Math.min(1, 4 * (1 - Math.abs(r))) * (out ? 1 - d / extent : 1);\n    v[i] += (speed - v[i]) * weight;\n    if (out) u[i] += (0.22 * r * speed - u[i]) * weight;\n  };\n}\n\n// Unfold the two portals into the same (tangent, normal) plane. Only the\n// central segment joins the spaces. Each end has a finite collision post.\n// The moving press and lunar mouth leave empty space beyond those posts.\n// Floor launch has solid ground there. Contact uses the swept particle path.\nfunction aperture(p, axes, x, z, u, v, passed) {\n  const { half, rim } = axes,\n    outer = half + rim,\n    floor = p.scene === 'floor';\n  const touched = new Uint8Array(x.length);\n  let contacts = 0;\n  function touch(i) {\n    if (!touched[i]) {\n      touched[i] = 1;\n      contacts++;\n    }\n  }\n  function move(i, dt, elapsed, rx, rz, events, support = -Infinity) {\n    const x0 = x[i],\n      z0 = z[i];\n    let x1 = x0 + u[i] * dt,\n      z1 = Math.max(support, z0 + v[i] * dt);\n    const out = passed[i],\n      inner = half - rx,\n      end = outer + rx;\n    const reach = rz + rim * 0.12;\n    if (\n      Math.min(z0, z1) <= reach &&\n      Math.max(z0, z1) >= -reach &&\n      (Math.abs(x0) >= inner || Math.abs(x1) >= inner)\n    ) {\n      // Swept AABB, expanded by this node's footprint. Resolve the first\n      // face hit, so even a fast tangential trajectory cannot skip a cap.\n      for (let sign = -1; sign <= 1; sign += 2) {\n        const a = sign * x0,\n          b = sign * x1;\n        const far = floor && !out ? Infinity : end;\n        if (Math.max(a, b) <= inner || Math.min(a, b) >= far) continue;\n        const dx = b - a,\n          dz = z1 - z0;\n        const enterX = dx > 0 ? (inner - a) / dx : dx < 0 ? (far - a) / dx : -Infinity;\n        const exitX = dx > 0 ? (far - a) / dx : dx < 0 ? (inner - a) / dx : Infinity;\n        const enterZ = dz > 0 ? (-reach - z0) / dz : dz < 0 ? (reach - z0) / dz : -Infinity;\n        const exitZ = dz > 0 ? (reach - z0) / dz : dz < 0 ? (-reach - z0) / dz : Infinity;\n        if (Math.max(enterX, enterZ, 0) > Math.min(exitX, exitZ, 1)) continue;\n        if (enterX > enterZ && enterX >= 0) {\n          x1 = sign * (dx > 0 ? inner : far);\n          u[i] = 0;\n        } else {\n          const front = z0 < 0 || (z0 === 0 && !out);\n          z1 = front ? -reach : reach;\n          v[i] = front ? Math.min(0, v[i]) : Math.max(0, v[i]);\n        }\n        touch(i);\n      }\n    }\n    x[i] = x1;\n    z[i] = z1;\n    if (out || z0 > 0 || z1 < 0 || z1 <= z0) return false;\n    const normalIn = v[i],\n      tangentIn = u[i];\n    const remainder = (dt * z1) / (z1 - z0);\n    const at = x1 - ((x1 - x0) * remainder) / dt;\n    if (Math.abs(at) > inner + 1e-9) return false;\n    const before = axes.incoming(tangentIn, normalIn, elapsed - remainder);\n    [u[i], v[i]] = axes.cross(tangentIn, normalIn, elapsed - remainder);\n    const after = axes.outgoing(u[i], v[i]);\n    passed[i] = 1;\n    events.push({ i, time: elapsed - remainder, at, before, after, normalIn, normalOut: v[i] });\n    x[i] = at + u[i] * remainder;\n    z[i] = v[i] * remainder;\n    if (Math.abs(x[i]) > inner && Math.abs(z[i]) <= reach) {\n      x[i] = Math.sign(x[i]) * inner;\n      u[i] = 0;\n      touch(i);\n    }\n    return true;\n  }\n  return {\n    move,\n    get contacts() {\n      return contacts;\n    },\n  };\n}\n\n// Save substeps in empty space. A rigid tail retains the center velocity,\n// angular momentum and current shape. Free grains keep individual velocities.\n// Return false before a possible obstacle so the regular solver takes over.\nfunction flight(p, axes, timing, x, z, u, v, mass, radius, relax) {\n  const n = x.length,\n    sand = p.object === 'sand',\n    sensor = p.object === 'sensor';\n  const moon = p.scene === 'moon',\n    plate = p.scene === 'plate';\n  const g = 0.001 * (moon ? p.moonG : p.gravity),\n    gx = g * axes.cos,\n    gz = -g * axes.sin;\n  const wall = plate ? Math.max(p.stop, sensor ? p.size : 0) - radius : Infinity;\n  const reach = axes.rim * 0.12 + radius,\n    jet = moon && p.jet ? 2 * p.size : reach;\n  const length = timing.h * (p.cohesion ? 1.16 : 1);\n  let freeUntil = -1,\n    checkAt = 0;\n  // In uniform gravity relative velocity is constant. Compute the earliest\n  // future contact of an airborne grain pair once per free-flight interval.\n  function safeUntil(t) {\n    let best = timing.duration - t;\n    for (let i = 1; i < n; i++)\n      for (let j = 0; j < i; j++) {\n        const a = x[i] - x[j],\n          b = z[i] - z[j],\n          du = u[i] - u[j],\n          dv = v[i] - v[j];\n        const dot = a * du + b * dv;\n        const gap = a * a + b * b - length * length;\n        if (gap < -1e-10) return t;\n        if (dot >= 0) continue;\n        const disc = dot * dot - (du * du + dv * dv) * gap;\n        if (disc >= 0) best = Math.min(best, gap / (-dot + Math.sqrt(disc)));\n        if (best < timing.dt) return t;\n      }\n    return t + best;\n  }\n  return function coast(t, dt) {\n    if (!p.fast || dt < timing.dt * 1.1) return false;\n    let X = 0,\n      Z = 0,\n      U = 0,\n      V = 0,\n      M = 0,\n      lo = Infinity,\n      hi = -Infinity;\n    for (let i = 0; i < n; i++) {\n      const m = mass ? mass[i] : 1;\n      M += m;\n      X += x[i] * m;\n      Z += z[i] * m;\n      U += u[i] * m;\n      V += v[i] * m;\n      lo = Math.min(lo, z[i]);\n      hi = Math.max(hi, z[i]);\n    }\n    X /= M;\n    Z /= M;\n    U /= M;\n    V /= M;\n    let spin = 0,\n      inertia = 0,\n      extent = 0,\n      spread = 0,\n      lowV = V,\n      highV = V;\n    for (let i = 0; i < n; i++) {\n      const a = x[i] - X,\n        b = z[i] - Z,\n        du = u[i] - U,\n        dv = v[i] - V,\n        rr = a * a + b * b,\n        m = mass ? mass[i] : 1;\n      extent = Math.max(extent, rr);\n      spin += m * (a * dv - b * du);\n      inertia += m * rr;\n      spread = Math.max(spread, du * du + dv * dv);\n      lowV = Math.min(lowV, v[i]);\n      highV = Math.max(highV, v[i]);\n    }\n    // End a violent transient only in the extended tail. A sensor must\n    // finish ringing first. Sand is never treated as a rigid body.\n    if (\n      !sand &&\n      spread > (sensor ? 1e-12 : 0.0004) &&\n      (sensor || t < Math.max(timing.window * 1.5, 8))\n    )\n      return false;\n    const w = sensor || sand ? 0 : spin / (inertia || 1);\n    const swing = Math.min(2, Math.abs(w * dt)) * Math.sqrt(extent);\n    const min = lo - swing + Math.min(0, (sand ? lowV : V) * dt + 0.5 * gz * dt * dt);\n    const max = hi + swing + Math.max(0, (sand ? highV : V) * dt);\n    if ((min <= jet && max >= -reach) || max >= wall) return false;\n    let impulse = false;\n    if (sand) {\n      if (t < timing.window || p.cohesion) return false;\n      const limit = (timing.h * 0.16) / (Math.sqrt(spread) || 1e-12);\n      if (dt > limit * 40 && t >= checkAt && freeUntil < t) {\n        freeUntil = safeUntil(t);\n        checkAt = t + Math.max(limit * 50, 0.1);\n      }\n      if (freeUntil + 1e-9 < t + dt) {\n        if (limit <= timing.dt) return false;\n        dt = Math.min(dt, limit);\n        impulse = true;\n      }\n    }\n    const cos = Math.cos(w * dt),\n      sin = Math.sin(w * dt);\n    for (let i = 0; i < n; i++) {\n      const a = x[i] - X,\n        b = z[i] - Z;\n      const dx = cos * a - sin * b,\n        dz = sin * a + cos * b;\n      x[i] = X + dx + ((sand ? u[i] : U) + gx * dt * 0.5) * dt;\n      z[i] = Z + dz + ((sand ? v[i] : V) + gz * dt * 0.5) * dt;\n      u[i] = (sand ? u[i] : U - w * dz) + gx * dt;\n      v[i] = (sand ? v[i] : V + w * dx) + gz * dt;\n    }\n    if (impulse) {\n      relax();\n      freeUntil = -1;\n    }\n    return dt;\n  };\n}\n\n// Charge actual force evaluations, never the length of a ballistic arc.\nfunction scheduler(timing, n, step, skip) {\n  let time = 0,\n    work = 0;\n  return (target, events) => {\n    let coast = false;\n    while (target - time > 1e-10) {\n      const remaining = target - time;\n      const interval = skip(time, remaining);\n      if (interval) {\n        if (interval === true || interval === remaining) {\n          time = target;\n          coast = true;\n          break;\n        }\n        time += interval;\n        work += n;\n        if (work > 650000000) throw Error('Step limit reached. Reduce resolution or run time.');\n        continue;\n      }\n      const steps = Math.min(128, Math.ceil(remaining / timing.dt - 1e-9) || 1);\n      const dt = Math.min(timing.dt, remaining / steps);\n      work += steps * n;\n      if (work > 650000000) throw Error('Step limit reached. Reduce resolution or run time.');\n      for (let j = 0; j < steps; j++) {\n        time += dt;\n        step(events, dt, time);\n      }\n    }\n    return coast;\n  };\n}\n\n// A buffered list of nearby pairs. Subtract common translation before\n// checking displacement, so even fast free flight can reuse its neighbors.\n// Each hash bucket is initialized on first use in a new generation.\nfunction contacts(p, body, h, k, c) {\n  const { x, z, row, column } = body,\n    n = x.length;\n  const sand = p.object === 'sand',\n    can = p.object === 'can',\n    stick = p.object === 'sensor';\n  const diameter = h * (sand ? 1 : can ? 0.94 : 0.91);\n  const sticky = sand && p.cohesion > 0,\n    range = diameter * (sticky ? 1.16 : 1);\n  const pad = 0.42 * h,\n    cell = range + pad,\n    inv = 1 / cell;\n  const size = 2 ** Math.ceil(Math.log2(Math.max(256, n * 4))),\n    mask = size - 1;\n  const head = new Int32Array(size),\n    stamp = head.slice(),\n    next = new Int32Array(n);\n  const refX = x.slice(),\n    refZ = z.slice();\n  let pairs = new Uint32Array(12 * n),\n    used = 0,\n    epoch = 0;\n  const mu = sand ? p.friction : 0.26,\n    eps = 1e-8 * h;\n  const log = Math.log(Math.max(0.001, p.bounce / 100));\n  const damping = sand ? -log * Math.sqrt((2 * k) / (Math.PI ** 2 + log * log)) : c;\n  const strength = sticky ? (k * h * 0.055 * p.cohesion) / 100 : 0;\n  let count = 0;\n  function build() {\n    used = 0;\n    epoch++;\n    for (let i = 0; i < n; i++) {\n      const X = x[i],\n        Z = z[i],\n        cx = Math.floor(X * inv),\n        cy = Math.floor(Z * inv);\n      refX[i] = X;\n      refZ[i] = Z;\n      const key = (cx * 6971 + cy) & mask;\n      for (let a = -6971; a <= 6971; a += 6971)\n        for (let b = -1; b <= 1; b++) {\n          const bin = (key + a + b) & mask;\n          if (stamp[bin] !== epoch) continue;\n          for (let j = head[bin]; j !== -1; j = next[j]) {\n            if (\n              !sand &&\n              (can || stick\n                ? i - j <= 1\n                : Math.abs(row[i] - row[j]) <= 1 && Math.abs(column[i] - column[j]) <= 1)\n            )\n              continue;\n            const dx = x[j] - X,\n              dz = z[j] - Z;\n            if (dx * dx + dz * dz >= cell * cell) continue;\n            if (used === pairs.length) {\n              const more = new Uint32Array(used * 2);\n              more.set(pairs);\n              pairs = more;\n            }\n            pairs[used++] = i;\n            pairs[used++] = j;\n          }\n        }\n      next[i] = stamp[key] === epoch ? head[key] : -1;\n      head[key] = i;\n      stamp[key] = epoch;\n    }\n  }\n  // At rest all unbonded lattice sites are separated by at least 2h.\n  // This is a valid empty list until enough relative motion accumulates.\n  if (!sand && !can) epoch = 1;\n  function apply(u, v, fx, fz, passed, impulse = false) {\n    const dx0 = x[0] - refX[0],\n      dz0 = z[0] - refZ[0];\n    const threshold = epoch !== 1 || sand || can ? pad * 0.5 : (2 * h - range) * 0.5;\n    if (!epoch) build();\n    else\n      for (let i = 1; i < n; i++) {\n        const dx = x[i] - refX[i] - dx0,\n          dz = z[i] - refZ[i] - dz0;\n        if (dx * dx + dz * dz >= threshold * threshold) {\n          build();\n          break;\n        }\n      }\n    count = 0;\n    for (let a = 0; a < used; a += 2) {\n      const i = pairs[a],\n        j = pairs[a + 1];\n      let dx = x[j] - x[i],\n        dz = z[j] - z[i];\n      const squared = dx * dx + dz * dz;\n      if (squared >= range * range) continue;\n      // An emerged particle moving behind the exit is not back inside\n      // the entrance. Only couple different sides through the open seam.\n      if (passed[i] !== passed[j] && (passed[i] ? z[i] < 0 || z[j] > 0 : z[j] < 0 || z[i] > 0))\n        continue;\n      const d = Math.sqrt(squared);\n      if (d > eps) {\n        dx /= d;\n        dz /= d;\n      } else {\n        dx = 1;\n        dz = 0;\n      }\n      const du = u[j] - u[i],\n        dv = v[j] - v[i],\n        rate = du * dx + dv * dz;\n      if (impulse) {\n        // In unconfined, dry flight, separate overlapping grains and\n        // exchange normal and friction impulses with equal unit masses.\n        const shift = (diameter - d) * 0.5;\n        const kick = Math.max(0, -0.5 * (1 + p.bounce * 0.01) * rate);\n        const slip = Math.max(-mu * kick, Math.min(mu * kick, 0.5 * (dv * dx - du * dz)));\n        x[i] -= dx * shift;\n        x[j] += dx * shift;\n        z[i] -= dz * shift;\n        z[j] += dz * shift;\n        const px = dx * kick + dz * slip,\n          pz = dz * kick - dx * slip;\n        u[i] -= px;\n        u[j] += px;\n        v[i] -= pz;\n        v[j] += pz;\n        count++;\n        continue;\n      }\n      const compression = Math.max(0, k * (diameter - d) - damping * rate);\n      const attraction = strength * Math.min(1, (range - d) / (0.16 * h));\n      const pressure = compression - attraction;\n      const limit = mu * (compression + attraction);\n      const shear = Math.max(-limit, Math.min(limit, c * (dv * dx - du * dz)));\n      const px = pressure * dx + shear * dz,\n        pz = pressure * dz - shear * dx;\n      fx[i] -= px;\n      fz[i] -= pz;\n      fx[j] += px;\n      fz[j] += pz;\n      count++;\n    }\n    return count;\n  }\n  return apply;\n}\n\n// An open meridian, traced from the left edge of the drinking hole around\n// both shoulders and the concave base to the other edge of the hole.\n// Coordinates are fractions of height, measured down from the leading lid.\nfunction canSection(p, h) {\n  const profile = [\n    [0.025, 0.024],\n    [-0.183, 0.024],\n    [-0.203, 0.029],\n    [-0.216, 0],\n    [-0.231, 0],\n    [-0.229, 0.035],\n    [-0.233, 0.057],\n    [-0.248, 0.08],\n    [-0.266, 0.103],\n    [-0.271, 0.13],\n    [-0.271, 0.895],\n    [-0.267, 0.918],\n    [-0.237, 0.96],\n    [-0.226, 0.992],\n    [-0.216, 1],\n    [-0.195, 1],\n    [-0.183, 0.977],\n    [-0.157, 0.959],\n    [-0.115, 0.946],\n    [-0.055, 0.937],\n    [0, 0.935],\n  ];\n  for (let i = 19; i > 0; i--) profile.push([-profile[i][0], profile[i][1]]);\n  profile.push([0.132, 0.024]);\n  const arc = [0];\n  for (let i = 1; i < profile.length; i++)\n    arc.push(\n      arc[i - 1] + Math.hypot(profile[i][0] - profile[i - 1][0], profile[i][1] - profile[i - 1][1]),\n    );\n  const span = p.size - h,\n    count = Math.ceil((arc.at(-1) * span) / h) + 1;\n  const x = new Float64Array(count),\n    z = x.slice(),\n    gauge = x.slice();\n  const from = new Int32Array(count - 1),\n    to = from.slice(),\n    length = new Float64Array(count - 1);\n  let j = 1;\n  for (let i = 0; i < count; i++) {\n    const s = (arc.at(-1) * i) / (count - 1);\n    while (j < arc.length - 1 && arc[j] < s) j++;\n    const a = profile[j - 1],\n      b = profile[j],\n      f = (s - arc[j - 1]) / (arc[j] - arc[j - 1]);\n    const y = a[1] + (b[1] - a[1]) * f;\n    // Small wall waviness seeds buckling. The rolled seam and foot resist\n    // bending more strongly than the thin drawn sidewall.\n    const side = y > 0.125 && y < 0.9;\n    x[i] =\n      (a[0] +\n        (b[0] - a[0]) * f +\n        (side ? 0.0013 * Math.sin(36 * s) + 0.00065 * Math.cos(59 * s) : 0)) *\n      span;\n    z[i] = -p.gap - h / 2 - y * span;\n    gauge[i] = side ? 1 : y < 0.04 || y > 0.945 ? 3 : 1.85;\n    if (i) {\n      from[i - 1] = i - 1;\n      to[i - 1] = i;\n      length[i - 1] = Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]);\n    }\n  }\n  // The lowest sampled point sits exactly on the support.\n  const dz = -p.size - p.gap + h / 2 - Math.min(...z);\n  for (let i = 0; i < count; i++) z[i] += dz;\n  return { x, z, from, to, length, diagonal: new Uint8Array(count - 1), gauge };\n}\n\n// Discrete bending energy at each hinge. The lever arms are the gradients\n// of the signed turning angle, so these three forces sum to zero and their\n// net torque vanishes. Plastic rotation changes the hinge's preferred angle.\nfunction hinges(p, body, h, k, c) {\n  const { x, z, gauge } = body,\n    target = new Float64Array(x.length);\n  const turn = (a, b, d, e) => Math.atan2(a * e - b * d, a * d + b * e);\n  for (let i = 1; i < x.length - 1; i++)\n    target[i] = turn(x[i] - x[i - 1], z[i] - z[i - 1], x[i + 1] - x[i], z[i + 1] - z[i]);\n  const yieldAngle = (p.bend * Math.PI) / 180,\n    floor = h * h * 0.12;\n  return (u, v, fx, fz, strain, plastic) => {\n    for (let i = 1; i < x.length - 1; i++) {\n      const j = i - 1,\n        l = i + 1,\n        a = x[i] - x[j],\n        b = z[i] - z[j],\n        d = x[l] - x[i],\n        e = z[l] - z[i];\n      const left = 1 / Math.max(floor, a * a + b * b),\n        right = 1 / Math.max(floor, d * d + e * e);\n      const ax = -b * left,\n        az = a * left,\n        bx = -e * right,\n        bz = d * right;\n      let angle = turn(a, b, d, e) - target[i];\n      if (angle > Math.PI) angle -= 2 * Math.PI;\n      if (angle < -Math.PI) angle += 2 * Math.PI;\n      const rate =\n        ax * (u[j] - u[i]) + az * (v[j] - v[i]) + bx * (u[l] - u[i]) + bz * (v[l] - v[i]);\n      const g = gauge[i],\n        yieldAt = yieldAngle * Math.sqrt(g);\n      if (Math.abs(angle) > yieldAt) {\n        const delta = (angle - Math.sign(angle) * yieldAt) * plastic;\n        target[i] += delta;\n        strain[i] += Math.abs(delta) * 0.09;\n      }\n      const moment =\n        -h * h * (Math.min(0.112, 0.018 * p.shell * p.shell * g) * k * angle + 0.055 * c * rate);\n      fx[j] += moment * ax;\n      fz[j] += moment * az;\n      fx[l] += moment * bx;\n      fz[l] += moment * bz;\n      fx[i] -= moment * (ax + bx);\n      fz[i] -= moment * (az + bz);\n    }\n  };\n}\n\n\n\nfunction particles(p, h) {\n  if (p.object === 'can') return canSection(p, h);\n  const n = p.resolution,\n    x = [],\n    z = [],\n    from = [],\n    to = [],\n    length = [],\n    diagonal = [],\n    row = [],\n    column = [];\n  const cells = new Int32Array(n * n).fill(-1),\n    sand = p.object === 'sand';\n  if (sand) {\n    // A staggered triangular packing. Perturbations use a local seed, so\n    // every comparison sees the same pile without sharing any live state.\n    let state = p.seed;\n    function random() {\n      state = (Math.imul(1664525, state) + 1013904223) >>> 0;\n      return state / 4294967296 - 0.5;\n    }\n    const pitch = (h * p.packing) / 100,\n      rise = pitch * Math.sqrt(0.75);\n    const slope = Math.tan((p.slope * Math.PI) / 180),\n      jitter = (pitch - h) * 0.55;\n    for (let r = 0; r * rise < p.size; r++) {\n      const half = (p.size - h) * 0.5 - (r * rise) / slope;\n      const shift = r % 2 ? 0.5 : 0,\n        m = Math.floor(half / pitch - shift + 1e-8);\n      if (m < 0) break;\n      for (let a = -m; a <= m + (r % 2); a++) {\n        x.push((a - shift) * pitch + jitter * random());\n        z.push(-p.size - p.gap + h * 0.5 + r * rise + (r ? jitter * random() : 0));\n      }\n    }\n  } else\n    for (let r = 0; r < n; r++)\n      for (let col = 0; col < n; col++) {\n        if (\n          p.object === 'tube' &&\n          Math.min(r, n - 1 - r, col, n - 1 - col) >= Math.min(p.wall, Math.floor((n - 1) / 2))\n        )\n          continue;\n        const i = x.length,\n          cell = r * n + col;\n        x.push(h * (col + 0.5 - n / 2));\n        z.push(-p.gap - h * (r + 0.5));\n        row.push(r);\n        column.push(col);\n        cells[cell] = i;\n        function add(pos, diag) {\n          const j = cells[pos];\n          if (j < 0) return;\n          from.push(i);\n          to.push(j);\n          length.push(diag ? h * Math.SQRT2 : h);\n          diagonal.push(+diag);\n        }\n        if (col) add(cell - 1, false);\n        if (r) {\n          add(cell - n, false);\n          if (col) add(cell - n - 1, true);\n          if (col < n - 1) add(cell - n + 1, true);\n        }\n      }\n  return {\n    x: Float64Array.from(x),\n    z: Float64Array.from(z),\n    from: Int32Array.from(from),\n    to: Int32Array.from(to),\n    length: Float64Array.from(length),\n    diagonal: Uint8Array.from(diagonal),\n    row: Uint16Array.from(row),\n    column: Uint16Array.from(column),\n  };\n}\n\n\n\n\n\n// One axial accelerometer per cell. Index 0 is at the back of the stick.\n// Adjacent cells share a housing joint. Each cell has two 6-link springs\n// and a proof mass made of three stiffly coupled nodes between those springs.\n// A node carries its own momentum and its own transfer event.\nfunction sensorSpec(p) {\n  const count = p.cells,\n    pitch = p.size / count,\n    h = pitch / 16;\n  const rail = 16 * count + 1,\n    n = rail + count * 13;\n  const cell = (index) => ({ base: 16 * (count - 1 - index), inner: rail + index * 13 });\n  function describe(i) {\n    if (i < rail) return { cell: Math.max(0, count - 1 - Math.floor(i / 16)), part: 'housing' };\n    const j = (i - rail) % 13;\n    return {\n      cell: Math.floor((i - rail) / 13),\n      part: j < 5 ? 'rear spring' : j > 7 ? 'front spring' : 'proof mass',\n    };\n  }\n  return { count, pitch, h, rail, n, cell, describe };\n}\nfunction accelerometer(p, axes, timing) {\n  const spec = sensorSpec(p),\n    { count, pitch, h, rail, n } = spec;\n  const { frames } = timing;\n  const moon = p.scene === 'moon',\n    plate = p.scene === 'plate';\n  const omega = (2 * Math.PI * p.spring) / 1000,\n    limit = (pitch * p.travel) / 100;\n  const g0 = -axes.direction * p.gravity * 0.001,\n    g1 = (moon ? p.moonG : p.gravity) * 0.001;\n  const wave = p.railSpeed / h;\n  const x = new Float64Array(n),\n    z = x.slice(),\n    u = x.slice(),\n    v = x.slice(),\n    ax = x.slice(),\n    az = x.slice();\n  const home = x.slice(),\n    mass = x.slice(),\n    passed = new Uint8Array(n);\n  const cells = Array.from({ length: count }, (_, i) => spec.cell(i));\n  const peaks = new Float64Array(count),\n    limited = new Uint8Array(count);\n  const links = [],\n    proof = 1.6;\n  for (let i = 0; i < rail; i++) {\n    mass[i] = 1;\n    z[i] = -axes.height + i * h;\n    if (i) links.push([i - 1, i, wave ** 2, 0.52 * wave]);\n  }\n  for (const { base, inner } of cells) {\n    let prev = base + 1;\n    for (let j = 0; j < 13; j++) {\n      const i = inner + j,\n        isMass = j >= 5 && j <= 7;\n      mass[i] = isMass ? proof / 3 : proof * 0.006;\n      z[i] = z[base + j + 2];\n      home[i] = x[i] = isMass ? 0 : (j % 2 ? 1 : -1) * 0.135 * pitch;\n      if (j === 6 || j === 7) links.push([prev, i, mass[i] * wave ** 2, 0.52 * wave * mass[i]]);\n      else\n        links.push([\n          prev,\n          i,\n          3 * proof * omega ** 2,\n          0.24 * Math.sqrt(3 * proof * omega ** 2 * mass[i]),\n        ]);\n      prev = i;\n    }\n    links.push([\n      prev,\n      base + 15,\n      3 * proof * omega ** 2,\n      0.24 * Math.sqrt(3 * proof * omega ** 2 * mass[prev]),\n    ]);\n  }\n  // A flat link table keeps the substep loop allocation-free.\n  const bonds = Float64Array.from(links.flat());\n  v.fill(moon ? 0 : p.speed);\n  for (let i = 0; i < n; i++) x[i] += axes.offset;\n  const gate = aperture(p, axes, x, z, u, v, passed);\n  const wind = airField(p, axes);\n  const collide = contacts(\n    p,\n    { x: x.subarray(0, rail), z: z.subarray(0, rail) },\n    h,\n    wave * wave,\n    wave * 0.5,\n  );\n  const coast = flight(p, axes, timing, x, z, u, v, mass, 0);\n  const closing = axes.height / axes.sweep;\n  let pairs = 0,\n    peakPairs = 0,\n    frame = 0,\n    total = 0,\n    hit = false,\n    passedMass = 0;\n  const fullMass = mass.reduce((a, b) => a + b);\n  function step(events, dt, elapsed) {\n    const air = moon ? 1 - Math.exp(-p.air * dt) : 0;\n    ax.fill(0);\n    az.fill(0);\n    pairs = collide(u, v, ax, az, passed);\n    peakPairs = Math.max(peakPairs, pairs);\n    for (let j = 0; j < bonds.length; j += 4) {\n      const i = bonds[j],\n        k = bonds[j + 1],\n        stiff = bonds[j + 2],\n        drag = bonds[j + 3];\n      const delta = z[k] - z[i];\n      let force = (delta - h) * stiff + (v[k] - v[i]) * drag;\n      // Coil turns resist being compressed through one another.\n      if (delta < h * 0.15)\n        force += Math.min(mass[i], mass[k]) * wave * wave * (delta - h * 0.15) * 0.45;\n      az[i] += force;\n      az[k] -= force;\n      if (k < rail && i < rail) {\n        const shear = (x[k] - x[i]) * stiff + (u[k] - u[i]) * drag;\n        ax[i] += shear;\n        ax[k] -= shear;\n      }\n    }\n    for (let index = 0; index < count; index++) {\n      const { base, inner } = cells[index];\n      // Transverse guides couple each part to its local section of casing.\n      for (let j = 0; j < 13; j++) {\n        const i = inner + j,\n          k = base + 2 + j;\n        const guide =\n          mass[i] * (wave * wave * 0.18 * (x[k] - x[i] + home[i]) + 0.42 * wave * (u[k] - u[i]));\n        ax[i] += guide;\n        ax[k] -= guide;\n      }\n      const mid = inner + 6,\n        track = base + 8;\n      const off = z[mid] - z[track],\n        speed = v[mid] - v[track];\n      let force = 2 * proof * p.damping * omega * speed;\n      if (Math.abs(off) > limit) {\n        limited[index] = 1;\n        force +=\n          proof * (0.08 * wave * wave * (off - Math.sign(off) * limit) + 0.16 * wave * speed);\n      }\n      for (let j = -1; j <= 1; j++) {\n        az[mid + j] -= force / 3;\n        az[track + j] += force / 3;\n      }\n      peaks[index] = Math.max(peaks[index], Math.min(limit, Math.abs(off)) * omega * omega * 1000);\n    }\n    const baseZ = Math.min(0, axes.sweep * elapsed - axes.height);\n    const stopped = elapsed > closing && elapsed - dt <= closing;\n    for (let i = 0; i < n; i++) {\n      const out = passed[i];\n      u[i] += dt * (ax[i] / mass[i] + (out ? g1 * axes.cos : 0));\n      v[i] += dt * (az[i] / mass[i] + (out ? -g1 * axes.sin : g0));\n\n      if (moon) wind(i, x, z, u, v, out, air);\n      const supported = !out && (axes.sweep || moon);\n      if (supported && z[i] + v[i] * dt < baseZ)\n        v[i] = Math.max(elapsed > closing ? 0 : axes.sweep, v[i]);\n      const width = i < rail ? 0.53 * pitch : home[i] === 0 ? 0.3 * pitch : h * 0.28;\n      if (\n        (out || z[i] + v[i] * dt < 0) &&\n        Math.abs(x[i]) + Math.abs(u[i] * dt) + width < axes.half\n      ) {\n        x[i] += u[i] * dt;\n        z[i] += v[i] * dt;\n        if (supported) z[i] = Math.max(baseZ, z[i]);\n      } else if (gate.move(i, dt, elapsed, width, 0, events, supported ? baseZ : -Infinity)) {\n        total++;\n        passedMass += mass[i];\n      }\n      if (stopped && !passed[i] && z[i] > 0) v[i] -= axes.sweep;\n      if (\n        plate &&\n        passed[i] &&\n        Math.abs(x[i]) < axes.half + width &&\n        z[i] >= Math.max(p.size, p.stop)\n      ) {\n        z[i] = Math.max(p.size, p.stop);\n        v[i] = Math.min(v[i], 0);\n        hit = true;\n      }\n    }\n  }\n  const advance = scheduler(timing, n, step, (t, dt) => total === n && coast(t, dt));\n  function sample() {\n    if (frame >= frames) return null;\n    const events = [];\n    const t = timing.timeAt(frame),\n      cruising = advance(t, events);\n    const data = new Float32Array(n * 4);\n    let wx = 0,\n      wz = 0;\n    for (let i = 0; i < n; i++) {\n      if (!Number.isFinite(x[i] + z[i] + u[i] + v[i]) || Math.abs(z[i]) + Math.abs(x[i]) > 1e10)\n        throw Error('The sensor exceeded its stable range. Lower speed or use fewer cells.');\n      data[4 * i] = x[i];\n      data[4 * i + 1] = z[i];\n      data[4 * i + 3] = passed[i];\n      if (passed[i]) {\n        wx += mass[i] * u[i];\n        wz += mass[i] * v[i];\n      }\n    }\n    const offsets = cells.map(({ base, inner }) =>\n      Math.max(-limit, Math.min(limit, z[inner + 6] - z[base + 8])),\n    );\n    const readings = offsets.map((d) => -omega * omega * d * 1000);\n    for (let k = 0; k < count; k++) peaks[k] = Math.max(peaks[k], Math.abs(readings[k]));\n    const along = total ? wx / passedMass : 0,\n      normal = total ? wz / passedMass : 0;\n    const tangent = total ? along + p.slide : 0;\n\n    return {\n      frame: frame++,\n      t,\n      data,\n      total,\n      events,\n      normal,\n      tangent,\n      hit,\n      rimHits: gate.contacts,\n      pairs,\n      peakPairs,\n      coast: cruising,\n      peak: 0,\n      fraction: total === n ? 1 : passedMass / fullMass,\n      relativeSpeed: Math.hypot(along, normal),\n      localSpeed: Math.hypot(tangent, normal),\n      speed: total ? Math.hypot(...axes.outgoing(along, normal)) : 0,\n      width: pitch,\n      clipped: limited.some(Boolean),\n      limited: limited.slice(),\n      offsets,\n      readings,\n      peaks: peaks.slice(),\n      reading: readings[0],\n      offset: offsets[0],\n    };\n  }\n  return { sample, n, timing };\n}\n\n\n\n\n\n\n\n\n\n// Millimetres, milliseconds, unit particle masses. 1 mm/ms = 1 m/s.\n// Springs across the seam are evaluated on the unfolded portal plane.\nfunction simulation(p) {\n  const axes = geometry(p),\n    timing = plan(p);\n  if (p.object === 'sensor') return accelerometer(p, axes, timing);\n  const { h, frames } = timing;\n  const body = particles(p, h);\n  const { x, z, from, to, length, diagonal } = body;\n  for (let i = 0; i < x.length; i++) x[i] += axes.offset;\n  const n = x.length,\n    rest = length.slice();\n  const u = new Float64Array(n),\n    v = u.slice(),\n    fx = u.slice(),\n    fz = u.slice(),\n    strain = u.slice();\n  const transferred = new Uint8Array(n);\n  const sand = p.object === 'sand',\n    moon = p.scene === 'moon';\n  const impact = p.scene === 'plate';\n  const wave = p.stiffness / h,\n    k = wave * wave,\n    c = p.drag * wave;\n  const can = p.object === 'can';\n  const collide = contacts(p, body, h, k, c);\n  const bend = can ? hinges(p, body, h, k, c) : null;\n  const gate = aperture(p, axes, x, z, u, v, transferred);\n  const wind = airField(p, axes);\n  const coast = flight(p, axes, timing, x, z, u, v, null, h / 2, () => {\n    pairs = collide(u, v, fx, fz, transferred, true);\n    peakPairs = Math.max(peakPairs, pairs);\n    if (pairs) collide(u, v, fx, fz, transferred, true);\n  });\n  let pairs = 0,\n    peakPairs = 0;\n  const factors = Float64Array.from(diagonal, (d) => (d ? p.shear : 1));\n  const yieldRatio = p.yieldAt / 100;\n  const minRatio = p.minLength / 100,\n    maxRatio = p.maxLength / 100;\n  const sourceGravity = -axes.direction * 0.001 * p.gravity;\n  const exitGravity = -0.001 * (moon ? p.moonG : p.gravity);\n  const radius = h * 0.5;\n  const barrier = Math.max(0, p.stop - radius);\n  let hit = false,\n    total = 0,\n    frame = 0;\n  v.fill(moon ? 0 : p.speed);\n\n  function internalForces(dt) {\n    const plastic = Math.min(1, p.flow * dt);\n    fx.fill(0);\n    fz.fill(0);\n    pairs = collide(u, v, fx, fz, transferred);\n    peakPairs = Math.max(peakPairs, pairs);\n    if (bend) bend(u, v, fx, fz, strain, plastic);\n    for (let e = 0; e < from.length; e++) {\n      const i = from[e],\n        j = to[e],\n        dx = x[j] - x[i],\n        dz = z[j] - z[i];\n      const d = Math.sqrt(dx * dx + dz * dz) || 1e-12,\n        inv = 1 / d,\n        l = rest[e],\n        dl = d - l;\n      const extra = Math.abs(dl) - l * yieldRatio;\n      if (extra > 0 && plastic) {\n        const relaxed = l + Math.sign(dl) * extra * plastic;\n        rest[e] = Math.min(maxRatio * length[e], Math.max(minRatio * length[e], relaxed));\n        const deformation = Math.abs(rest[e] - l) / (8 * length[e]);\n        strain[i] += deformation;\n        strain[j] += deformation;\n      }\n      const rate = ((u[j] - u[i]) * dx + (v[j] - v[i]) * dz) * inv;\n      const force = (k * dl + c * rate) * factors[e] * inv;\n      fx[i] += force * dx;\n      fx[j] -= force * dx;\n      fz[i] += force * dz;\n      fz[j] -= force * dz;\n    }\n  }\n\n  const support = axes.sweep || moon;\n  const closing = axes.height / axes.sweep;\n  const floorLaunch = p.scene === 'floor';\n  const front = Math.max(...z);\n  const clear = axes.half - radius;\n  const rebound = sand ? p.bounce / 100 : 0;\n  function integrate(events, dt, elapsed) {\n    internalForces(dt);\n    const sweep = elapsed > closing ? 0 : axes.sweep;\n    const floor = Math.min(0, axes.sweep * elapsed - axes.height) + radius;\n    const air = moon ? 1 - Math.exp(-p.air * dt) : 0;\n    const stopped = elapsed > closing && elapsed - dt <= closing;\n    for (let i = 0; i < n; i++) {\n      const outside = transferred[i];\n      u[i] += dt * (fx[i] - (outside ? exitGravity * axes.cos : 0));\n      v[i] += dt * (fz[i] + (outside ? exitGravity * axes.sin : sourceGravity));\n\n      if (moon) wind(i, x, z, u, v, outside, air);\n      if (!outside && support && z[i] + v[i] * dt < floor) {\n        // Support moves in unfolded coordinates until the press reaches it.\n        v[i] = Math.max(sweep, v[i]);\n        if (sand) u[i] *= Math.max(0, 1 - p.friction * c * dt);\n      }\n      if (\n        (outside || (z[i] + v[i] * dt < 0 && (!support || floor < 0))) &&\n        Math.abs(x[i]) + Math.abs(u[i] * dt) < clear\n      ) {\n        x[i] += dt * u[i];\n        z[i] += dt * v[i];\n        if (!outside && support && z[i] < floor) z[i] = floor;\n      } else if (\n        gate.move(i, dt, elapsed, radius, radius, events, !outside && support ? floor : -Infinity)\n      )\n        total++;\n      if (stopped && !transferred[i] && z[i] > 0) v[i] -= axes.sweep;\n      if (impact && transferred[i] && z[i] >= barrier && Math.abs(x[i]) <= axes.half + radius) {\n        hit = true;\n        z[i] = barrier;\n        v[i] = Math.min(v[i], -rebound * v[i]);\n        if (sand) u[i] *= Math.max(0, 1 - p.friction * c * dt);\n      }\n    }\n  }\n  const advance = scheduler(timing, n, integrate, (t, dt) => {\n    if (total === n) {\n      pairs = 0;\n      return coast(t, dt);\n    }\n    // Exact uniform free fall, or static equilibrium before the press\n    // arrives. Leave at least one contact radius for the detailed solver.\n    if (t === 0 || (!total && t * p.speed < -front)) {\n      const end = t + dt;\n      const gravity = floorLaunch ? sourceGravity : 0;\n      if (\n        !moon &&\n        !sand &&\n        p.fast &&\n        front + end * (p.speed + 0.5 * end * gravity) < -radius - axes.rim * 0.12\n      ) {\n        for (let i = 0; i < n; i++) {\n          z[i] += dt * (p.speed + gravity * (t + dt * 0.5));\n          v[i] = p.speed + gravity * end;\n        }\n        return true;\n      }\n    }\n    return false;\n  });\n\n  function sample() {\n    if (frame >= frames) return null;\n    const events = [];\n    const t = timing.timeAt(frame);\n    const cruising = advance(t, events) && total === n;\n    const data = new Float32Array(n * 4);\n    let peak = 0,\n      sumU = 0,\n      sumV = 0,\n      minX = Infinity,\n      maxX = -Infinity;\n    for (let i = 0; i < n; i++) {\n      if (!Number.isFinite(x[i] + z[i] + u[i] + v[i]) || Math.abs(x[i]) + Math.abs(z[i]) > 1e10)\n        throw Error('The simulation diverged. Reduce the speed or the solver safety factor.');\n      const index = i * 4;\n      data[index] = x[i];\n      data[index + 1] = z[i];\n      data[index + 2] = strain[i];\n      data[index + 3] = transferred[i];\n      peak = Math.max(peak, strain[i]);\n      minX = Math.min(minX, x[i]);\n      maxX = Math.max(maxX, x[i]);\n      if (transferred[i]) {\n        sumU += u[i];\n        sumV += v[i];\n      }\n    }\n    const normal = total ? sumV / total : 0;\n    const along = total ? sumU / total : 0;\n    const speed = total ? Math.hypot(...axes.outgoing(along, normal)) : 0;\n    const localSpeed = total ? Math.hypot(along + p.slide, normal) : 0;\n    const relativeSpeed = total ? Math.hypot(along, normal) : 0;\n    return {\n      frame: frame++,\n      t,\n      events,\n      data,\n      total,\n      normal,\n      speed,\n      peak,\n      width: maxX - minX + h,\n      fraction: total / n,\n      localSpeed,\n      relativeSpeed,\n      tangent: total ? along + p.slide : 0,\n      hit,\n      rimHits: gate.contacts,\n      pairs,\n      peakPairs,\n      coast: cruising,\n    };\n  }\n  return { sample, n, timing };\n}\n\n\nself.onmessage = ({ data: settings }) => {\n  try {\n    const run = simulation(settings);\n    let f;\n    while ((f = run.sample())) self.postMessage(f, [f.data.buffer]);\n  } catch (error) {\n    self.postMessage({ error: error.message });\n  }\n};\n";
 const bodies = {
   solid: 'Square',
   tube: 'Tube',
@@ -1782,30 +1830,32 @@ const setups = {
   moon: 'Moon portal',
 };
 const rules = {
-  A: [
-    'Platform',
-    'Keep the same speed and direction in the original platform frame. A resting particle stays at rest at the instant it crosses.',
-  ],
+  A: ['Platform', 'Keep the velocity vector measured from the original platform.'],
   B: [
     'Object',
-    'Preserve relative velocities within the object’s system. The exit turns the motion of all the parts together, including the approach speed of the entrance.',
+    'Rotate the object’s motion with the portals, preserving relative velocities within the object.',
   ],
-  C: [
-    'Blue exit',
-    'Start at rest relative to the blue portal. If it slides, each particle leaves with that same sideways velocity.',
-  ],
+  C: ['Blue exit', 'Start at rest relative to the blue portal, even when it moves.'],
 };
 // Label, unit, default, minimum, maximum, increment
 const controls = {
   speed: ['Press speed', 'm/s', 125, 1, 2000, 1],
   angle: ['Exit angle', '°', 45, 0, 90, 1],
   slide: ['Blue portal slide', 'm/s', 0, -250, 250, 1],
-  loop: ['Loop length', 's', 4.6, 0.5, 120, 0.1],
+  loop: ['Playback loop', 's', 4.6, 0.5, 600, 0.1],
   hold: ['Hold at end', '%', 5, 0, 90, 1],
   size: ['Side length', 'mm', 200, 50, 500, 1],
   resolution: ['Particles per side', '', 80, 12, 160, 1],
   wall: ['Wall thickness', 'rows', 4, 1, 60, 1],
-  shell: ['Can wall', 'rows', 2, 1, 6, 1],
+  shell: ['Wall gauge', '×', 1, 0.25, 6, 0.05],
+  bend: ['Hinge yield angle', '°', 7, 1, 60, 1],
+  opening: ['Opening width', '%', 150, 10, 300, 1],
+  offset: ['Object offset', '%', 0, -200, 200, 1],
+  slope: ['Pile angle', '°', 34, 10, 60, 1],
+  packing: ['Initial spacing', '%', 101, 100, 135, 1],
+  seed: ['Pattern seed', '', 42, 1, 99999, 1],
+  bounce: ['Grain rebound', '%', 18, 0, 100, 1],
+  cohesion: ['Grain cohesion', '%', 0, 0, 100, 1],
   gap: ['Starting gap', 'mm', 65, 0, 400, 1],
   gravity: ['Gravity', 'm/s²', 9.81, 0, 10000, 0.01],
   orbit: ['Moon orbital speed', 'm/s', 1022, 0, 1800, 1],
@@ -1814,6 +1864,7 @@ const controls = {
   bearing: ['Orbit direction', '°', 0, -180, 180, 1],
   moonG: ['Lunar gravity', 'm/s²', 1.62, 0, 100, 0.01],
   air: ['Air response', '/ms', 0.8, 0.01, 10, 0.01],
+  jet: ['Jet speed vs. air', '%', 100, 0, 250, 1],
   stop: ['Plate distance', 'mm', 100, 10, 1500, 1],
   friction: ['Grain friction', '', 0.45, 0, 2, 0.01],
   cells: ['Accelerometers', '', 8, 3, 12, 1],
@@ -1829,10 +1880,10 @@ const controls = {
   flow: ['Permanent deformation rate', '/ms', 120, 0, 600, 1],
   minLength: ['Min. rest length', '%', 55, 10, 100, 1],
   maxLength: ['Max. rest length', '%', 160, 100, 400, 1],
-  duration: ['Simulated time', 'ms', 4.56, 0.01, 100, 0.001],
+  duration: ['Simulated time', 'ms', 4.56, 0.01, 10000, 0.001],
   steps: ['Solver safety factor', '', 0.25, 0.08, 0.28, 0.01],
   samples: ['Frames per run', '', 153, 40, 300, 1],
-  radius: ['Particle diameter', '%', 98, 40, 175, 1],
+  radius: ['Drawn diameter', '%', 98, 40, 175, 1],
   scale: ['Strain scale', '%', 24, 1, 100, 1],
   zoom: ['Magnification', '×', 1, 0.5, 2, 0.05],
 };
@@ -1843,6 +1894,9 @@ const defaults = {
   orbitalMotion: true,
   trails: true,
   fit: true,
+  fast: true,
+  focus: true,
+  syncTime: true,
   repeat: true,
   heat: true,
   arrows: true,
@@ -1855,7 +1909,7 @@ const defaults = {
 };
 function validate(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input))
-    throw Error('Select a Portal Debate settings file.');
+    throw Error('Select a Portal Mechanics Lab settings file.');
   const out = {};
   for (const [k, base] of Object.entries(defaults)) {
     const value = input[k],
@@ -1877,7 +1931,7 @@ function validate(input) {
 }
 
 // The lab is the Earth entrance platform frame. Velocities are constant over
-// the few milliseconds of a run. All angles are measured from horizontal.
+// each run. All angles are measured from horizontal.
 function geometry(p) {
   const sweep = ['press', 'plate'].includes(p.scene) ? p.speed : 0;
   const direction = p.scene === 'floor' ? -1 : 1;
@@ -1893,6 +1947,9 @@ function geometry(p) {
     blueY = driftY - p.slide * cos;
   const relativeSpeed = Math.hypot(blueX, blueY + sweep);
   const height = p.size + p.gap;
+  const half = (p.size * p.opening) / 200;
+  const rim = p.size * 0.065;
+  const offset = (p.size * p.offset) / 100;
   const entry = (t) => direction * Math.max(0, height - sweep * t);
   const source = (x, z, t) => [x, entry(t) + direction * z];
   // Local camera follows the destination surface, not a sliding portal.
@@ -1904,12 +1961,15 @@ function geometry(p) {
     const [X, Y] = destination(x, z, t);
     return [X + driftX * t, Y + driftY * t];
   };
-  const incoming = (u, v) => [u, direction * (v - sweep)];
+  const incoming = (u, v, time = 0) => [
+    u,
+    direction * (v - (time * sweep <= height + 1e-8 ? sweep : 0)),
+  ];
   const outgoing = (u, v) => [blueX + u * sin + v * cos, blueY - u * cos + v * sin];
-  function cross(u, v) {
+  function cross(u, v, time = 0) {
     if (p.rule === 'B') return [u, v];
     if (p.rule === 'C') return [0, 0];
-    const [vx, vy] = incoming(u, v);
+    const [vx, vy] = incoming(u, v, time);
     // First subtract the full blue velocity in the same lab frame, then
     // project onto the exit axes. Never add orbital speed to air speed.
     return [(vx - blueX) * sin - (vy - blueY) * cos, (vx - blueX) * cos + (vy - blueY) * sin];
@@ -1920,6 +1980,9 @@ function geometry(p) {
     sin,
     cos,
     height,
+    half,
+    rim,
+    offset,
     entry,
     source,
     destination,
@@ -1943,17 +2006,72 @@ function plan(p) {
   const flight = (L + p.gap + extra) / p.speed;
   const air = p.scene === 'moon' ? 1 / p.air : 0;
   const response = sensor ? Math.min(3, 900 / p.spring) : 0;
-  const duration = p.fit ? Math.min(100, flight + air + response) : p.duration;
+  const window = Math.min(10000, flight + air + response);
+  const duration = p.fit ? window : p.duration;
+  // Keep the transfer visible even when the flight lasts several seconds.
+  // All cases share these timestamps. The two portions are individually linear.
   const frames = p.samples,
-    interval = duration / (frames - 1);
+    last = frames - 1;
+  const split = p.focus && duration > 3 * window ? Math.round(last * 0.55) : 0;
+  const interval = split ? window / split : duration / last;
+  const timeAt = (i) =>
+    i === last
+      ? duration
+      : split && i > split
+        ? window + ((i - split) * (duration - window)) / (last - split)
+        : i * interval;
   const axes = geometry(p);
   const slip = p.rule === 'A' ? Math.hypot(axes.blueX, axes.blueY) : 0;
+  // Bound motion per step and spring stability independently. Translation
+  // through an empty gate does not increase a spring's natural frequency.
+  const travel =
+    p.speed * Math.max(1, p.scene === 'moon' ? p.jet * 0.01 : 1) +
+    slip +
+    p.gravity * window * 0.001;
+  const springLimit = Math.min(p.steps, 0.28 / (1 + Math.max(0, p.drag - 0.32) * 1.6));
   const rate = sensor
-    ? Math.max(p.spring * 1.4, (((p.railSpeed + p.speed + slip) * 16 * p.cells) / L) * 3.5, 30)
-    : (p.stiffness + p.speed + slip + p.gravity * duration * 0.001) / (h * p.steps);
+    ? Math.max(p.spring * 1.4, (Math.max(p.railSpeed * 2.6, travel * 3.5) * 16 * p.cells) / L, 30)
+    : Math.max(p.stiffness / springLimit, travel / p.steps) / h;
   const iterations = Math.max(1, Math.ceil(rate * interval));
-  return { h, frames, interval, duration, iterations, dt: interval / iterations };
+  return {
+    h,
+    frames,
+    interval,
+    duration,
+    iterations,
+    dt: Math.min(1 / rate, interval),
+    window,
+    split,
+    timeAt,
+  };
 }
+
+// Jet envelope is shared by the force field and its streamlines.
+function jetWidth(half, z) {
+  return half + 0.22 * z;
+}
+function jetSpeed(p, z) {
+  return p.speed * p.jet * 0.01 * Math.max(0, 1 - z / (p.size * 2)) ** 2;
+}
+function airField(p, axes) {
+  const extent = 2 * p.size,
+    half = axes.half;
+  return (i, x, z, u, v, out, alpha) => {
+    const d = out ? z[i] : -z[i];
+    if (d < 0 || (out && (!p.jet || d >= extent))) return;
+    const width = jetWidth(half, d),
+      r = x[i] / width;
+    if (Math.abs(r) >= 1) return;
+    const speed = out ? jetSpeed(p, d) : p.speed;
+    const weight = alpha * Math.min(1, 4 * (1 - Math.abs(r))) * (out ? 1 - d / extent : 1);
+    v[i] += (speed - v[i]) * weight;
+    if (out) u[i] += (0.22 * r * speed - u[i]) * weight;
+  };
+}
+
+
+
+
 
 // One axial accelerometer per cell. Index 0 is at the back of the stick.
 // Adjacent cells share a housing joint. Each cell has two 6-link springs
@@ -1979,15 +2097,14 @@ function sensorSpec(p) {
 function accelerometer(p, axes, timing) {
   const spec = sensorSpec(p),
     { count, pitch, h, rail, n } = spec;
-  const { frames, iterations, interval, dt } = timing;
+  const { frames } = timing;
   const moon = p.scene === 'moon',
     plate = p.scene === 'plate';
   const omega = (2 * Math.PI * p.spring) / 1000,
     limit = (pitch * p.travel) / 100;
   const g0 = -axes.direction * p.gravity * 0.001,
     g1 = (moon ? p.moonG : p.gravity) * 0.001;
-  const wave = p.railSpeed / h,
-    air = 1 - Math.exp(-p.air * dt);
+  const wave = p.railSpeed / h;
   const x = new Float64Array(n),
     z = x.slice(),
     u = x.slice(),
@@ -2035,16 +2152,31 @@ function accelerometer(p, axes, timing) {
   // A flat link table keeps the substep loop allocation-free.
   const bonds = Float64Array.from(links.flat());
   v.fill(moon ? 0 : p.speed);
-  let elapsed = 0,
+  for (let i = 0; i < n; i++) x[i] += axes.offset;
+  const gate = aperture(p, axes, x, z, u, v, passed);
+  const wind = airField(p, axes);
+  const collide = contacts(
+    p,
+    { x: x.subarray(0, rail), z: z.subarray(0, rail) },
+    h,
+    wave * wave,
+    wave * 0.5,
+  );
+  const coast = flight(p, axes, timing, x, z, u, v, mass, 0);
+  const closing = axes.height / axes.sweep;
+  let pairs = 0,
+    peakPairs = 0,
     frame = 0,
     total = 0,
     hit = false,
     passedMass = 0;
   const fullMass = mass.reduce((a, b) => a + b);
-  function step(events) {
-    elapsed += dt;
+  function step(events, dt, elapsed) {
+    const air = moon ? 1 - Math.exp(-p.air * dt) : 0;
     ax.fill(0);
     az.fill(0);
+    pairs = collide(u, v, ax, az, passed);
+    peakPairs = Math.max(peakPairs, pairs);
     for (let j = 0; j < bonds.length; j += 4) {
       const i = bonds[j],
         k = bonds[j + 1],
@@ -2090,54 +2222,53 @@ function accelerometer(p, axes, timing) {
       }
       peaks[index] = Math.max(peaks[index], Math.min(limit, Math.abs(off)) * omega * omega * 1000);
     }
-    const baseZ = axes.sweep * elapsed - axes.height;
+    const baseZ = Math.min(0, axes.sweep * elapsed - axes.height);
+    const stopped = elapsed > closing && elapsed - dt <= closing;
     for (let i = 0; i < n; i++) {
       const out = passed[i];
       u[i] += dt * (ax[i] / mass[i] + (out ? g1 * axes.cos : 0));
       v[i] += dt * (az[i] / mass[i] + (out ? -g1 * axes.sin : g0));
-      if (moon && !out) v[i] += (p.speed - v[i]) * air;
-      x[i] += dt * u[i];
-      z[i] += dt * v[i];
-      if (!out && (axes.sweep || moon) && z[i] < baseZ) {
-        z[i] = baseZ;
-        v[i] = Math.max(axes.sweep, v[i]);
-      }
-      if (!out && z[i] >= 0) {
-        const before = axes.incoming(u[i], v[i]),
-          normalIn = v[i],
-          oldU = u[i];
-        const remainder = v[i] > 0 ? Math.min(dt, z[i] / v[i]) : 0;
-        [u[i], v[i]] = axes.cross(u[i], v[i]);
-        x[i] += (u[i] - oldU) * remainder;
-        z[i] = v[i] * remainder;
-        passed[i] = 1;
+
+      if (moon) wind(i, x, z, u, v, out, air);
+      const supported = !out && (axes.sweep || moon);
+      if (supported && z[i] + v[i] * dt < baseZ)
+        v[i] = Math.max(elapsed > closing ? 0 : axes.sweep, v[i]);
+      const width = i < rail ? 0.53 * pitch : home[i] === 0 ? 0.3 * pitch : h * 0.28;
+      if (
+        (out || z[i] + v[i] * dt < 0) &&
+        Math.abs(x[i]) + Math.abs(u[i] * dt) + width < axes.half
+      ) {
+        x[i] += u[i] * dt;
+        z[i] += v[i] * dt;
+        if (supported) z[i] = Math.max(baseZ, z[i]);
+      } else if (gate.move(i, dt, elapsed, width, 0, events, supported ? baseZ : -Infinity)) {
         total++;
         passedMass += mass[i];
-        events.push({
-          i,
-          time: elapsed - remainder,
-          before,
-          after: axes.outgoing(u[i], v[i]),
-          normalIn,
-          normalOut: v[i],
-        });
       }
-      if (plate && passed[i] && z[i] >= Math.max(p.size, p.stop)) {
+      if (stopped && !passed[i] && z[i] > 0) v[i] -= axes.sweep;
+      if (
+        plate &&
+        passed[i] &&
+        Math.abs(x[i]) < axes.half + width &&
+        z[i] >= Math.max(p.size, p.stop)
+      ) {
         z[i] = Math.max(p.size, p.stop);
         v[i] = Math.min(v[i], 0);
         hit = true;
       }
     }
   }
+  const advance = scheduler(timing, n, step, (t, dt) => total === n && coast(t, dt));
   function sample() {
     if (frame >= frames) return null;
     const events = [];
-    if (frame) for (let j = 0; j < iterations; j++) step(events);
+    const t = timing.timeAt(frame),
+      cruising = advance(t, events);
     const data = new Float32Array(n * 4);
     let wx = 0,
       wz = 0;
     for (let i = 0; i < n; i++) {
-      if (!Number.isFinite(x[i] + z[i] + u[i] + v[i]) || Math.abs(z[i]) + Math.abs(x[i]) > 1e7)
+      if (!Number.isFinite(x[i] + z[i] + u[i] + v[i]) || Math.abs(z[i]) + Math.abs(x[i]) > 1e10)
         throw Error('The sensor exceeded its stable range. Lower speed or use fewer cells.');
       data[4 * i] = x[i];
       data[4 * i + 1] = z[i];
@@ -2155,7 +2286,7 @@ function accelerometer(p, axes, timing) {
     const along = total ? wx / passedMass : 0,
       normal = total ? wz / passedMass : 0;
     const tangent = total ? along + p.slide : 0;
-    const t = frame * interval;
+
     return {
       frame: frame++,
       t,
@@ -2165,6 +2296,10 @@ function accelerometer(p, axes, timing) {
       normal,
       tangent,
       hit,
+      rimHits: gate.contacts,
+      pairs,
+      peakPairs,
+      coast: cruising,
       peak: 0,
       fraction: total === n ? 1 : passedMass / fullMass,
       relativeSpeed: Math.hypot(along, normal),
@@ -2249,12 +2384,17 @@ function layout(p, w, h, comparison = false, frames = []) {
   let k = Math.min((divider * 0.624) / L, (sourceBox.h * (comparison ? 0.63 : 0.55)) / a.height);
   // Falling material can spread on the entrance side; keep the whole
   // source in view, even if another case is already through.
-  if (p.object !== 'sensor') {
-    let span = L * 0.5;
+  {
+    let span = Math.max(a.half + a.rim, L * 0.5 + Math.abs(a.offset));
     for (const f of frames)
       if (f.fraction < 1)
         for (let j = 0; j < f.data.length; j += 4)
-          if (!f.data[j + 3]) span = Math.max(span, Math.abs(f.data[j]) + L / p.resolution);
+          if (!f.data[j + 3])
+            span = Math.max(
+              span,
+              Math.abs(f.data[j]) +
+                (p.object === 'sensor' ? (L / p.cells) * 0.53 : L / p.resolution),
+            );
     k = Math.min(k, (divider * 0.46) / span);
   }
   const t = frames[0]?.t || 0;
@@ -2263,7 +2403,7 @@ function layout(p, w, h, comparison = false, frames = []) {
   // the actual extents. Keep the bounds stable during the initial approach.
   const plate = p.scene === 'plate';
   const length = plate ? Math.max(p.stop, p.object === 'sensor' ? L : 0) : L * 1.3;
-  const half = L * 0.81;
+  const half = a.half + a.rim;
   let minX = at[0] - half * a.sin - 0.13 * L,
     maxX = at[0] + half * a.sin + 0.13 * L;
   let minY = at[1] - half * a.cos - 0.14 * L,
@@ -2286,6 +2426,25 @@ function layout(p, w, h, comparison = false, frames = []) {
     minY = Math.min(minY, bounds.minY - L * 0.06);
     maxX = Math.max(maxX, bounds.maxX + L * 0.06);
     maxY = Math.max(maxY, bounds.maxY + L * 0.06);
+  }
+  // A long flight can put the portal kilometres away. Follow the object
+  // in single view, retaining shared bounds throughout comparisons.
+  let distance = 0;
+  if (!comparison && frames[0]?.fraction === 1) {
+    const bounds = envelope(p, frames[0]);
+    const [cx, cy] = bounds.center;
+    const range = Math.hypot(cx - at[0], cy - at[1]);
+    if (range > L * 4) {
+      distance = range;
+      const pad = Math.max(
+        0.24 * L,
+        0.12 * Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY),
+      );
+      minX = Math.min(cx - 1.2 * L, bounds.minX - pad);
+      maxX = Math.max(cx + 1.2 * L, bounds.maxX + pad);
+      minY = Math.min(cy - 0.9 * L, bounds.minY - pad);
+      maxY = Math.max(cy + 0.9 * L, bounds.maxY + pad);
+    }
   }
   const padX = compact ? 8 : 24;
   const top = comparison ? 8 : compact ? 36 : 44;
@@ -2310,6 +2469,7 @@ function layout(p, w, h, comparison = false, frames = []) {
     source,
     dest,
     project,
+    distance,
     k,
     q,
     divider,
@@ -2400,7 +2560,7 @@ function brush(c) {
     dot(x, y - 0.2, r * 0.76, '#c3d2df');
     line(x - 0.4 * r, y + 0.25 * r, x + 0.4 * r, y - 0.25 * r, '#36526a', 0.75);
   }
-  function rail(half, thick, color, face = false) {
+  function rail(half, thick, rim, color, face = false) {
     const y = thick;
     if (!face) {
       box(
@@ -2413,28 +2573,28 @@ function brush(c) {
         '#14283d',
       );
       line(-half + 2, y * 0.4, half - 2, y * 0.4, '#a1b6d1', 0.8);
-      for (const d of [-1, 1]) {
-        const end = d * half;
-        box(
-          end - y * 0.38,
-          -1,
-          0.76 * y,
-          y + 2,
-          ramp(0, 0, 0, y, '#d6e3ed', '#899eb4', '#53687e'),
-          1.5,
-          '#223950',
-        );
-        bolt(end, y * 0.51, y * 0.17);
-      }
       return;
+    }
+    for (const d of [-1, 1]) {
+      const end = d * (half + rim / 2);
+      box(
+        end - rim / 2,
+        -rim * 0.12,
+        rim,
+        y + rim * 0.12,
+        ramp(0, 0, 0, y, '#e1eaf0', '#91a6bd', '#556b83'),
+        Math.min(1.5, rim * 0.15),
+        '#223950',
+      );
+      if (rim > 2) bolt(end, y * 0.52, Math.min(rim * 0.23, y * 0.18));
     }
     c.save();
     c.shadowColor = color;
     c.shadowBlur = 9;
     const t = Math.max(1.5, y * 0.32);
-    box(-half + 1, -t / 2, half * 2 - 2, t, color, t / 2);
+    box(-half, -t / 2, half * 2, t, color, Math.min(t / 2, half));
     c.shadowBlur = 0;
-    line(-half + 2, -t * 0.15, half - 2, -t * 0.15, '#ffffffbc', Math.min(1, t * 0.28));
+    line(-half * 0.99, -t * 0.15, half * 0.99, -t * 0.15, '#ffffffbc', Math.min(1, t * 0.28));
     c.restore();
   }
   function grid(rect, spacing) {
@@ -2676,14 +2836,15 @@ function paintEntry(b, view, p, t, finished) {
   const { sourceBox: rect, source, k, baseline, compact, rows, stacked } = view;
   const [x, y] = source(0, 0, t),
     L = k * p.size,
-    half = Math.min(rect.w * 0.437, L * 0.74);
+    half = geometry(p).half * k,
+    rim = geometry(p).rim * k;
   const thick = Math.min(18, Math.max(6, L * 0.087));
   const floor = p.scene === 'floor',
     moon = p.scene === 'moon';
   b.clip(rect);
   if (p.grid) grid(rect, compact ? 18 : 24);
   else box(rect.x, rect.y, rect.w, rect.h, isNight() ? '#11171e' : '#f7f9fb');
-  const plinth = (py) => {
+  const plinth = (py, half = Math.max(geometry(p).half * k, L * 0.58)) => {
     const H = rect.y + rect.h - py;
     if (H <= 0) return;
     box(
@@ -2798,7 +2959,7 @@ function paintEntry(b, view, p, t, finished) {
     const dist = baseline - y;
     for (let j = 0; j < 38; j++) {
       const f = (j * 0.618 + (t * p.speed * k) / dist) % 1;
-      const sx = x + Math.sin(j * 59) * half * (1.22 - f * 0.33);
+      const sx = x + Math.sin(j * 59) * jetWidth(half, dist * (1 - f)) * 0.96;
       const sy = baseline - dist * f;
       line(
         sx,
@@ -2828,13 +2989,13 @@ function paintEntry(b, view, p, t, finished) {
   }
   c.translate(x, y);
   if (!floor) c.rotate(Math.PI);
-  rail(half, thick, p.orange);
+  rail(half, thick, rim, p.orange);
   c.restore();
   return () => {
     b.clip(rect);
     c.translate(x, y);
     if (!floor) c.rotate(Math.PI);
-    rail(half, thick, p.orange, true);
+    rail(half, thick, rim, p.orange, true);
     c.restore();
   };
 }
@@ -2844,11 +3005,12 @@ function paintExit(b, view, p, t) {
   const { dest, exitBox: rect, q, compact } = view;
   const [x, y] = dest(0, 0, t),
     rot = Math.PI / 2 - (p.angle * Math.PI) / 180;
-  const half = 0.75 * p.size * q,
+  const half = geometry(p).half * q,
+    rim = geometry(p).rim * q,
     thick = Math.min(17, Math.max(5, half * 0.12));
   const moon = p.scene === 'moon';
   b.clip(rect);
-  if (moon) lunarScene(b, rect, p.angle === 90 ? y + 2 : 0);
+  if (moon) lunarScene(b, rect, p.angle === 90 && !view.distance ? y + 2 : 0);
   else if (p.grid) grid(rect, compact ? 18 : 24);
   else box(rect.x, rect.y, rect.w, rect.h, isNight() ? '#11171e' : '#f7f9fb');
   if (!moon && !p.slide && p.scene !== 'floor' && p.angle > 8 && p.angle < 85) {
@@ -2886,7 +3048,30 @@ function paintExit(b, view, p, t) {
   }
   c.translate(x, y);
   c.rotate(rot);
-  rail(half, thick, p.blue);
+  if (moon && p.jet) {
+    // Tracer lines sample the same expanding envelope as the air force.
+    const length = 2 * q * p.size;
+    const end = jetWidth(half, length);
+    poly(
+      [
+        [-half, 0],
+        [half, 0],
+        [end, -length],
+        [-end, -length],
+      ],
+      ramp(0, 0, 0, -length, '#6abfff2c', '#8fcaff0e', '#9dd9ff00'),
+    );
+    for (let j = 0; j < 90; j++) {
+      const r = 0.96 * Math.sin(j * 47.1 + 2);
+      const f = (j * 0.618034 + (t * jetSpeed(p, 0)) / (2 * p.size)) % 1;
+      const d = (length * f) / (2 - f),
+        e = Math.min(length, d + Math.max(1, length * (0.059 - 0.04 * f)));
+      const ax = r * jetWidth(half, d),
+        bx = r * jetWidth(half, e);
+      line(ax, -d, bx, -e, 'rgba(143,216,255,' + 0.68 * (1 - f) + ')', compact ? 0.9 : 1.5);
+    }
+  }
+  rail(half, thick, rim, p.blue);
   if (p.slide && p.arrows)
     arrow(
       -Math.sign(p.slide) * 15,
@@ -2914,7 +3099,7 @@ function paintExit(b, view, p, t) {
     b.clip(rect);
     c.translate(x, y);
     c.rotate(rot);
-    rail(half, thick, p.blue, true);
+    rail(half, thick, rim, p.blue, true);
     c.restore();
   };
 }
@@ -2954,6 +3139,45 @@ function material(b, view, p, f, right, colors, hits, selection) {
   const r = Math.max(0.19, (pitch * p.radius) / 200);
   // Bucket by tint and fill a single path per shade. Overlapping particles
   // retain their coverage even at fractional pixel spacing.
+  if (p.object === 'can') {
+    // Preserve the open lid. Join only consecutive stations of the same
+    // shell, clipping a link at the seam when its ends are in different views.
+    const w = Math.max(2.2, 2 * r),
+      d = f.data;
+    c.lineCap = 'round';
+    for (let pass = 0; pass < 3; pass++)
+      for (let i = 4; i < d.length; i += 4) {
+        const a = !!d[i - 1] === right,
+          b = !!d[i + 3] === right;
+        if (!a && !b) continue;
+        let x = d[i - 4],
+          z = d[i - 3],
+          X = d[i],
+          Z = d[i + 1];
+        if (a !== b) {
+          const f = Math.abs(z) / (Math.abs(z) + Math.abs(Z) || 1),
+            edge = x + f * (X - x);
+          if (!a) {
+            x = edge;
+            z = 0;
+          } else {
+            X = edge;
+            Z = 0;
+          }
+        }
+        const xy = project(x, z, f.t),
+          XY = project(X, Z, f.t);
+        const level = p.heat
+          ? Math.min(80, Math.round((4000 * (d[i - 2] + d[i + 2])) / p.scale))
+          : 0;
+        line(
+          ...xy,
+          ...XY,
+          pass === 0 ? (dark ? '#8ba7bf' : '#233b50') : pass === 1 ? colors[level] : '#ffffff75',
+          pass === 0 ? w + 1.6 : pass === 1 ? w : Math.min(1, w * 0.22),
+        );
+      }
+  }
   const buckets = [];
   let marker = null;
   for (let i = 0; i < f.data.length; i += 4) {
@@ -2979,18 +3203,23 @@ function material(b, view, p, f, right, colors, hits, selection) {
     c.fill();
   }
   // A low-opacity underlayer keeps the silhouette continuous when zoomed out.
-  if (!sand && p.radius > 77) {
+  if (p.object !== 'can' && !sand && p.radius > 77) {
     c.fillStyle = dark ? '#a6ccebaf' : '#24384e72';
     for (const list of buckets) if (list) disks(list, r * 1.32);
   }
-  buckets.forEach((list, level) => {
-    c.fillStyle = sand ? grain[level] : !isNight() && dark && level < 2 ? '#c7e2ff' : colors[level];
-    disks(list, r);
-    if (r > 1.85) {
-      c.fillStyle = '#ffffff50';
-      disks(list, r * 0.38, -r * 0.37);
-    }
-  });
+  if (p.object !== 'can')
+    buckets.forEach((list, level) => {
+      c.fillStyle = sand
+        ? grain[level]
+        : !isNight() && dark && level < 2
+          ? '#c7e2ff'
+          : colors[level];
+      disks(list, r);
+      if (r > 1.85) {
+        c.fillStyle = '#ffffff50';
+        disks(list, r * 0.38, -r * 0.37);
+      }
+    });
   if (marker) {
     c.beginPath();
     c.arc(...marker, r + 5, 0, Math.PI * 2);
@@ -3121,7 +3350,14 @@ function renderScene(canvas, p, runs, index, compare, selection) {
       line(0, H - 2, W * f.fraction, H - 2, color, 2.5);
     } else {
       tag(pad, moon ? 'Earth' : p.scene === 'floor' ? 'Floor launch' : 'Entrance', p.orange);
-      tag(E.x + pad, (moon ? 'Moon' : 'Exit') + ' · ' + p.angle + '°', p.blue, moon);
+      tag(
+        E.x + pad,
+        view.distance
+          ? (view.distance / 1000).toFixed(view.distance < 10000 ? 2 : 1) + ' m from blue'
+          : (moon ? 'Moon' : 'Exit') + ' · ' + p.angle + '°',
+        p.blue,
+        moon,
+      );
       if (!compact && f.fraction > 0)
         text(speed(f).toFixed(1) + ' m/s', W - 18, 20, 13, moon ? '#d2edff' : ink, 670, 'right');
       const info =
@@ -3157,36 +3393,18 @@ function renderScene(canvas, p, runs, index, compare, selection) {
 
 
 const traces = {
-  speed: [
-    'Group speed in the room',
-    'm/s',
-    'Speed of the center of mass of particles already through, measured in the room.',
-  ],
+  rimHits: ['Barrier contacts', 'particles', 'Unique particles that touched a rim or the floor.'],
+  pairs: ['Self-contact', 'pairs', 'Nearby nonbonded pairs in contact at the last step.'],
+  speed: ['Group speed in the room', 'm/s', 'Exit group speed in the platform frame.'],
   localSpeed: [
     'Speed from Moon',
     'm/s',
     'Group speed relative to the lunar surface. The local camera follows this surface.',
   ],
-  relativeSpeed: [
-    'Speed relative to blue',
-    'm/s',
-    'Speed of the outgoing material’s center of mass relative to the blue opening, including sideways motion.',
-  ],
-  normal: [
-    'Velocity away from blue',
-    'm/s',
-    'Average velocity perpendicular to the exit. Negative values mean motion toward the back of the opening.',
-  ],
-  progress: [
-    'Transferred',
-    '%',
-    'Share of the object on the blue side, measured by particle count or sensor mass.',
-  ],
-  strain: [
-    'Peak plastic strain',
-    '%',
-    'Largest accumulated permanent bond change on any particle. Warm colors indicate lasting deformation.',
-  ],
+  relativeSpeed: ['Speed relative to blue', 'm/s', 'Exit group speed relative to blue.'],
+  normal: ['Velocity away from blue', 'm/s', 'Signed velocity perpendicular to blue.'],
+  progress: ['Transferred', '%', 'Fraction through by particle count or sensor mass.'],
+  strain: ['Peak plastic strain', '%', 'Largest permanent stretch or fold estimate.'],
   width: [
     'Spread along the opening',
     'mm',
@@ -3217,76 +3435,49 @@ function measure(f, key, cell = 0) {
   return f[key];
 }
 function explain(p, f, last, cell = 0) {
-  const sensor = p.object === 'sensor';
   const full = f.total === f.data.length / 4;
   if (last && !full)
-    return 'The run ended before everything crossed. Try increasing the simulated time in More settings.';
-  if (sensor) {
-    const value = f.readings[cell] / 9.80665;
-    const info = f.limited[cell]
-      ? 'This cell reached its travel stop. The reading is limited.'
-      : !f.total
-        ? 'Sensor 1 enters first. Select a square to follow that cell.'
-        : !full
-          ? 'Spring sections cross separately. A shock can travel along the casing before this cell reaches the opening.'
-          : Math.abs(value) < 0.01
-            ? 'The mass is centered. Constant speed alone produces no reading.'
-            : 'The mass is moving against its springs. A positive reading points toward the nose.';
-    return info;
-  }
-  if (!f.total) {
-    if (p.scene === 'moon')
-      return 'Air flowing toward the opening pulls the object upward. There is no air drag on the lunar side.';
-    if (p.scene === 'floor')
-      return 'The object is moving down toward a fixed entrance. Gravity adds to the launch speed.';
-    return (
-      'The orange entrance moves down at ' +
-      p.speed +
-      ' m/s. The object starts at rest on the platform. Watch what happens to the top first.'
-    );
+    return f.rimHits
+      ? 'Some particles missed the opening. Widen it or reduce the offset.'
+      : 'Transfer incomplete. Check alignment or extend the run.';
+  if (!full && f.rimHits)
+    return f.rimHits + ' particles touched a barrier. Only the lit segment transfers material.';
+  if (p.object === 'sensor') {
+    if (f.limited[cell]) return 'Travel limit reached. The reading is clipped.';
+    if (!f.total) return 'Sensor 1 leads. Red shows axial load magnitude.';
+    if (!full) return 'Each spring segment crosses independently. Watch the shock travel.';
+    return Math.abs(f.readings[cell]) < 0.1
+      ? 'Mass centered. Constant speed produces no signal.'
+      : 'Mass displacement measures axial load. Positive points toward the nose.';
   }
   if (f.hit) {
-    if (p.object === 'sand')
-      return 'The first grains hit the plate and cannot continue forward. Other grains pile up and push them sideways.';
-    return (
-      'The first particles have hit the plate. The rest push against them, compressing the ' +
-      (p.object === 'can' ? 'thin can walls.' : 'connected material.')
-    );
+    if (p.object === 'can')
+      return 'The plate compresses the shell. Warm hinges have permanently folded.';
+    return p.object === 'sand'
+      ? 'Contact with the plate spreads grains sideways.'
+      : 'The plate stops the front while the rear compresses it.';
   }
-  if (p.scene === 'moon') {
-    return {
-      A: 'Earth-frame velocity stays unchanged at transfer. Subtract the lunar surface velocity to see how fast the object moves past the exit.',
-      B: 'The exit carries the object with it. An observer on Earth also sees the Moon’s motion, which combines with the outgoing velocity as a vector.',
-      C: 'New arrivals match the blue opening. If the opening is fixed on the Moon, Earth still sees them moving with the lunar surface.',
-    }[p.rule];
-  }
-  if (p.rule === 'A') {
-    if (p.scene === 'floor')
-      return 'Velocity stays downward at the crossing, even when that takes a particle behind the blue plane. The exit angle alone does not redirect it.';
-
-    return (
-      'The moving press gives no direct boost at crossing. ' +
-      (p.object === 'sand'
-        ? 'Grains can still be pushed along by later collisions.'
-        : 'A particle can still move afterward because its neighbors push and pull on it.')
-    );
-  }
+  if (p.scene === 'moon')
+    return f.total && p.jet
+      ? 'The lunar jet pulls nearby particles toward the local air speed.'
+      : f.total
+        ? 'The exit jet is off. Lunar gravity acts after transfer.'
+        : 'Air flows toward the opening on Earth.';
+  if (!f.total)
+    return p.scene === 'floor'
+      ? 'Gravity adds to the downward launch speed.'
+      : 'The entrance descends at ' + p.speed + ' m/s.';
+  if (p.rule === 'A')
+    return p.scene === 'floor'
+      ? 'Downward velocity can carry material behind the exit.'
+      : 'The press adds no velocity at crossing. Contact can still accelerate the object.';
   if (p.rule === 'C')
-    return (
-      'Each part matches the blue portal at crossing. ' +
-      (p.slide
-        ? 'The opening is sliding, so that still means motion in the room.'
-        : 'Any later motion comes from gravity, contact or internal forces.')
-    );
-  return (
-    'The object gains the approach speed in the exit direction. ' +
-    (p.scene === 'moon'
-      ? 'The air stops pushing at the opening. Lunar gravity acts on the other side.'
-      : 'Parts that moved together enter the new frame together. No sudden relative motion is imposed.')
-  );
+    return 'Each particle matches blue at transfer. Forces can move it afterward.';
+  return 'The exit redirects the approach speed with the object.';
 }
 
-function chart(canvas, runs, keys, metric, index, last, time, cell = 0) {
+function chart(canvas, runs, keys, metric, index, last, timing, cell = 0) {
+  const { duration: time, split, window: focusTime } = timing;
   const { ctx, w, h } = surface(canvas);
   const dark = document.documentElement.dataset.theme === 'dark';
   const left = 61,
@@ -3320,6 +3511,18 @@ function chart(canvas, runs, keys, metric, index, last, time, cell = 0) {
   }
   ctx.fillText(time.toFixed(2) + ' ms', right, h - 8);
   ctx.fillText('0', left + 3, h - 8);
+  if (split) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.fillText(+focusTime.toFixed(3) + ' ms', x(split), h - 8);
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = dark ? '#93a6b8' : '#738294';
+    ctx.beginPath();
+    ctx.moveTo(x(split), top);
+    ctx.lineTo(x(split), bottom);
+    ctx.stroke();
+    ctx.restore();
+  }
   for (const id of keys) {
     const run = runs[id];
     if (!run?.frames.length) continue;
@@ -3590,10 +3793,10 @@ const meters = meterPanel($('meters'), (index) => {
   redraw = true;
 });
 const themeButton = $('theme');
-const themeKey = 'portal-debate-appearance';
+const themeKey = 'portal-mechanics-lab-appearance';
 let darkMode = matchMedia('(prefers-color-scheme: dark)').matches;
 try {
-  const stored = localStorage.getItem(themeKey);
+  const stored = localStorage.getItem(themeKey) ?? localStorage.getItem('portal-debate-appearance');
   if (stored) darkMode = stored === 'dark';
 } catch {}
 function theme() {
@@ -3703,13 +3906,15 @@ function toggle() {
   requested = null;
   setPlaying(!playing);
 }
-function recalculate(keepPlaying = playing) {
+function recalculate(keepPlaying = playing, at = 0) {
   stopJobs();
   timing = plan(settings);
   selected = null;
   cell = Math.min(cell, settings.cells - 1);
   $('timeline').max = end();
-  seek(0);
+  let index = 0;
+  while (index < end() && timing.timeAt(index) + timing.timeAt(index + 1) < 2 * at) index++;
+  seek(index);
   sync();
   ensureRuns();
   setPlaying(keepPlaying);
@@ -3718,7 +3923,8 @@ function choose(key, value) {
   if (key === 'rule') {
     settings.rule = value;
     comparing = false;
-    requested = null;
+    if (!settings.syncTime) selected = null;
+    seek(settings.syncTime ? cursor : 0);
     ensureRuns();
     sync();
     previous = 0;
@@ -3728,7 +3934,7 @@ function choose(key, value) {
   if (settings[key] === value) return;
   settings[key] = value;
   if (key === 'scene') settings.angle = { press: 45, floor: 35, plate: 0, moon: 90 }[value];
-  recalculate();
+  recalculate(playing, settings.syncTime ? timing.timeAt(cursor) : 0);
 }
 function choices(parent, key, options) {
   for (const [id, name] of Object.entries(options)) {
@@ -3795,6 +4001,9 @@ function numericField(key, target, quick) {
     };
     slider.oninput = () => {
       box.value = slider.value;
+      if (key === 'opening')
+        row.querySelector('label').textContent =
+          'Opening · ' + +((settings.size * slider.value) / 100).toFixed(1) + ' mm';
       rangeFill(slider);
     };
     slider.onchange = () => commit(slider.value);
@@ -3814,6 +4023,7 @@ function sync() {
       settings[b.dataset.key] === b.dataset.id && !(b.dataset.key === 'rule' && comparing),
     );
   pressed($('compare'), comparing);
+  $('syncTime').checked = settings.syncTime;
   pressed($('repeat'), settings.repeat);
   $('viewport').classList.toggle('comparing', comparing);
   $('window').classList.toggle('instrumented', settings.object === 'sensor');
@@ -3833,27 +4043,16 @@ function sync() {
     ') m/s (right, up)';
   $('blueVelocity').textContent = numberValue(axes.relativeSpeed) + ' m/s';
   $('ruleNote').textContent = comparing
-    ? 'One clock and one exit scale. Speeds are measured from ' +
-      (moon ? 'the Moon.' : 'the platform.') +
-      ' Select a panel to inspect that case.'
-    : moon
-      ? {
-          A: 'Keep the incoming velocity in Earth’s frame. From the Moon, the material can appear to shoot sideways.',
-          B: 'Preserve the object’s internal motion. The moving lunar exit carries the whole group with it.',
-          C: 'Match the blue opening. A particle can stop relative to the Moon and still move quickly relative to Earth.',
-        }[settings.rule]
-      : settings.object === 'sensor'
-        ? {
-            A: 'Each part keeps its platform velocity at crossing. Red squares show stronger axial loads.',
-            B: 'Carry the relative motion of every spring section through the portal. Red squares show stronger axial loads.',
-            C: 'Each part stops relative to blue as it crosses. Watch for shocks traveling from cell to cell.',
-          }[settings.rule]
-        : rules[settings.rule][1];
+    ? 'Shared clock and scale. Select a panel to inspect its case.'
+    : rules[settings.rule][1];
   $('track').hidden = comparing || settings.object === 'sensor';
   $('basic').replaceChildren();
-  for (const key of ['speed', 'angle', 'slide', 'loop']) numericField(key, $('basic'), true);
+  for (const key of ['speed', 'angle', 'slide', 'opening', 'loop'])
+    numericField(key, $('basic'), true);
   const speedName = { moon: 'Air speed', floor: 'Launch speed' }[settings.scene] || 'Press speed';
   $('basic').querySelector('label').textContent = speedName;
+  document.querySelector('[for=basic-opening]').textContent =
+    'Opening · ' + +(axes.half * 2).toFixed(1) + ' mm';
   $('basic')
     .querySelector('input[type=range]')
     .setAttribute('aria-label', speedName + ' slider');
@@ -3863,7 +4062,7 @@ function sync() {
     ? ['reading', 'offset', 'speed', 'normal', 'progress']
     : ['speed', 'normal', 'progress', 'width'];
   if (!sensor && settings.object !== 'sand') available.push('strain');
-  available.push('relativeSpeed');
+  available.push('relativeSpeed', 'rimHits', 'pairs');
   if (moon) available.splice(sensor ? 2 : 0, 0, 'localSpeed');
   $('metric').replaceChildren(
     ...available.map(
@@ -3897,9 +4096,10 @@ function sync() {
   redraw = true;
 }
 
+let lastPaint = [];
 function render() {
   const run = runs[settings.rule],
-    i = Math.min(cursor, countThrough());
+    i = cursor <= countThrough() ? cursor : -1;
   const err = activeIds()
     .map((k) => runs[k]?.error)
     .find(Boolean);
@@ -3910,26 +4110,46 @@ function render() {
     err || 'Calculating ' + Math.floor((100 * (countThrough() + 1)) / timing.frames) + '%';
   $('timeline').value = cursor;
   rangeFill($('timeline'));
-  $('clock').value =
-    (Math.max(0, i) * timing.interval).toFixed(timing.duration < 1 ? 3 : 2) + ' ms';
+  $('clock').value = timing.timeAt(cursor).toFixed(timing.duration < 1 ? 3 : 2) + ' ms';
   if (i < 0) {
     hits = [];
+    lastPaint = [];
     $('scene').dataset.frame = '-1';
     $('scene').getContext('2d').clearRect(0, 0, 10000, 10000);
     $('metrics').replaceChildren();
-    $('why').textContent = err || 'Preparing the experiment…';
+    $('why').textContent =
+      err || (cursor ? 'Calculating the selected time…' : 'Preparing the experiment…');
+    $('graphNote').textContent = '';
+    $('cellDetail').hidden = true;
+    graphFrame = () => cursor;
     $('probe').hidden = true;
     $('graph').getContext('2d').clearRect(0, 0, 10000, 10000);
     return;
   }
-  hits = renderScene(
-    $('scene'),
+  const canvas = $('scene');
+  const paintKey = [
+    run.frames[i],
     settings,
-    runs,
-    i,
     comparing,
-    settings.object === 'sensor' ? cell : comparing ? null : selected,
-  );
+    cell,
+    selected,
+    darkMode,
+    settings.zoom,
+    canvas.clientWidth,
+    canvas.clientHeight,
+    window.devicePixelRatio,
+  ];
+  if (paintKey.some((v, j) => v !== lastPaint[j])) {
+    lastPaint = paintKey;
+    hits = renderScene(
+      $('scene'),
+      settings,
+      runs,
+      i,
+      comparing,
+      settings.object === 'sensor' ? cell : comparing ? null : selected,
+    );
+  }
   meters.paint(settings, runs, i, cell, darkMode);
   $('scene').dataset.frame = i;
   const f = run.frames[i],
@@ -3957,8 +4177,8 @@ function render() {
       (comparing ? 'Comparison' : 'Measurements') + ' / Sensor ' + (cell + 1);
   if (comparing) {
     $('why').textContent = sensor
-      ? 'Each column follows a different rule. Select a cell to compare its axial load across all three cases.'
-      : 'A keeps the original room velocity. B carries the approach motion through the opening. C matches the blue exit. Choose a case above to inspect individual particles.';
+      ? 'Select a sensor to compare axial loads.'
+      : 'A keeps platform velocity. B rotates motion. C matches blue.';
     $('metrics').innerHTML = allRules
       .map((id) =>
         stat(
@@ -3999,34 +4219,23 @@ function render() {
           ' → ' +
           vec(event.after) +
           ' m/s (right, up).'
-        : 'Still on the entrance side. Advance to the crossing to see the velocity change.';
+        : 'Awaiting crossing.';
     const a = geometry(settings);
     const local =
       moon && event && f.t + 1e-7 >= event.time
         ? ' From the Moon, ' + vec([event.after[0] - a.driftX, event.after[1] - a.driftY]) + ' m/s.'
         : '';
     $('probe').innerHTML =
-      '<b>Particle ' +
-      (selected + 1) +
-      '</b> · ' +
-      summary +
-      local +
-      ' Click empty space to clear.';
+      '<b>Particle ' + (selected + 1) + '</b> · ' + summary + local + ' Click outside to clear.';
   }
   $('cellDetail').hidden = !sensor || comparing;
   if (sensor && !comparing) cellDetail($('cellDetail'), settings, f, cell);
-  graphFrame = chart($('graph'), runs, activeIds(), metric, i, end(), timing.duration, cell);
+  graphFrame = chart($('graph'), runs, activeIds(), metric, i, end(), timing, cell);
   $('graphNote').textContent =
-    (moon && metric === 'speed'
-      ? 'Group speed measured in the Earth entrance frame.'
-      : traces[metric][2]) +
-    ' ' +
-    (comparing
-      ? 'Green A · Blue B · Purple C.'
-      : sensor
-        ? 'Dots mark spring nodes on the entrance and exit sides.'
-        : 'Amber marks the crossing interval.') +
-    ' Click to seek.';
+    (moon && metric === 'speed' ? 'Speed in the Earth frame.' : traces[metric][2]) +
+    (comparing ? ' Green A · Blue B · Purple C.' : ' Amber marks transfer.') +
+    (timing.split ? ' Time scale changes at the dashed line.' : '') +
+    (activeIds().some((id) => runs[id].frames[i].coast) ? ' Free flight.' : '');
 }
 
 function tick(now) {
@@ -4076,9 +4285,11 @@ $('repeat').onclick = () => {
   settings.repeat = !settings.repeat;
   pressed($('repeat'), settings.repeat);
 };
+$('syncTime').onchange = () => (settings.syncTime = $('syncTime').checked);
 $('compare').onclick = () => {
   comparing = !comparing;
-  requested = null;
+  if (!settings.syncTime) selected = null;
+  seek(settings.syncTime ? cursor : 0);
   ensureRuns();
   sync();
   previous = 0;
@@ -4160,7 +4371,9 @@ $('reset').onclick = () => {
   recalculate(true);
 };
 const labels = {
-  fit: 'Fit duration to speed',
+  fit: 'Auto duration',
+  focus: 'Expand transfer on long runs',
+  fast: 'Approximate free flight',
   heat: 'Show plastic strain',
   arrows: 'Show motion arrows',
   grid: 'Show reference grid',
@@ -4197,12 +4410,18 @@ function openSettings() {
     sensor = obj === 'sensor',
     sand = obj === 'sand',
     moon = settings.scene === 'moon';
-  function group(name, list, open) {
+  function group(name, list, open, note) {
     const part = document.createElement('details');
     part.open = !!open;
     const title = document.createElement('summary');
     title.textContent = name;
     part.append(title);
+    if (note) {
+      const hint = document.createElement('p');
+      hint.className = 'hint';
+      hint.textContent = note;
+      part.append(hint);
+    }
     for (const key of list.filter(Boolean)) {
       if (controls[key]) numericField(key, part, false);
       else {
@@ -4227,8 +4446,28 @@ function openSettings() {
   if (moon)
     group(
       'Earth–Moon velocities',
-      ['orbitalMotion', 'orbit', 'earthSpin', 'lunarSpin', 'bearing'],
+      ['orbitalMotion', 'orbit', 'earthSpin', 'lunarSpin', 'bearing', 'air', 'jet', 'moonG'],
       true,
+    );
+  group(
+    'Opening and alignment',
+    ['opening', 'offset'],
+    true,
+    'Percent of object size. Positive offsets move right.',
+  );
+  if (sand)
+    group(
+      'Sand',
+      ['slope', 'packing', 'seed', 'friction', 'bounce', 'cohesion'],
+      true,
+      '100% spacing packs grains tightly. Cohesion makes grains stick.',
+    );
+  if (obj === 'can')
+    group(
+      'Can shell',
+      ['shell', 'bend'],
+      true,
+      'Thicker walls resist bending. Hinges crease beyond the yield angle.',
     );
   group(
     'Object and surroundings',
@@ -4236,8 +4475,7 @@ function openSettings() {
       'size',
       !sensor && 'resolution',
       obj === 'tube' && 'wall',
-      obj === 'can' && 'shell',
-      sand && 'friction',
+
       sensor && 'cells',
       sensor && 'fullScale',
       sensor && 'railSpeed',
@@ -4246,8 +4484,7 @@ function openSettings() {
       sensor && 'travel',
       'gap',
       'gravity',
-      moon && 'air',
-      moon && 'moonG',
+
       settings.scene === 'plate' && 'stop',
     ],
     true,
@@ -4256,14 +4493,30 @@ function openSettings() {
     $('edit-stop').value = Math.max(settings.size, settings.stop);
   const sizeTitle = { can: 'Can height', sand: 'Pile width', sensor: 'Stick length' }[obj];
   if (sizeTitle) document.querySelector('[for=edit-size]').textContent = sizeTitle;
+  if (sand) document.querySelector('[for=edit-resolution]').textContent = 'Grains per width';
+  if (obj === 'can')
+    document.querySelector('[for=edit-resolution]').textContent = 'Segments per height';
   if (!sensor)
     group(
       'Material',
       sand
         ? ['stiffness', 'drag']
-        : ['stiffness', 'drag', 'shear', 'yieldAt', 'flow', 'minLength', 'maxLength'],
+        : [
+            'stiffness',
+            'drag',
+            obj !== 'can' && 'shear',
+            'yieldAt',
+            'flow',
+            'minLength',
+            'maxLength',
+          ],
     );
-  group('Timing and precision', ['fit', 'duration', 'hold', 'samples', !sensor && 'steps'], true);
+  group(
+    'Timing and precision',
+    ['fit', 'duration', 'focus', 'fast', 'hold', 'samples', !sensor && 'steps'],
+    true,
+    'Turn off Auto for up to 10,000 ms. Free flight can hold a deformed shape after impact.',
+  );
   group('Display', [
     'grid',
     'arrows',
@@ -4279,7 +4532,7 @@ function openSettings() {
   ]);
   $('edit-fit').onchange = () => {
     $('edit-duration').disabled = $('edit-fit').checked;
-    if ($('edit-fit').checked) $('edit-duration').value = timing.duration.toFixed(3);
+    if ($('edit-fit').checked) $('edit-duration').value = timing.window.toFixed(3);
   };
   $('edit-fit').onchange();
   $('settings').showModal();
@@ -4335,7 +4588,13 @@ $('help').onclick = $('notes').onclick = () => $('guide').showModal();
 for (const button of document.querySelectorAll('.close'))
   button.onclick = () => button.closest('dialog').close();
 $('save').onclick = () => {
-  const file = { format: 'Portal Debate 1', settings, playback: $('rate').value, comparing, cell };
+  const file = {
+    format: 'Portal Mechanics Lab 1',
+    settings,
+    playback: $('rate').value,
+    comparing,
+    cell,
+  };
   const anchor = document.createElement('a');
   anchor.href = URL.createObjectURL(
     new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }),
@@ -4349,15 +4608,27 @@ $('upload').onchange = async (e) => {
   const file = e.target.files[0];
   if (!file) return;
   try {
-    if (file.size > 50000) throw Error('Select a small settings file saved by Portal Debate.');
+    if (file.size > 50000) throw Error('Select a smaller settings file.');
     const saved = JSON.parse(await file.text());
     if (
-      saved.format !== 'Portal Debate 1' ||
+      !['Portal Mechanics Lab 1', 'Portal Debate 1'].includes(saved.format) ||
       typeof saved.comparing !== 'boolean' ||
       ![...$('rate').options].some((o) => o.value === saved.playback)
     )
-      throw Error('Choose a JSON file saved by this version of Portal Debate.');
+      throw Error('Choose a simulator settings file.');
     settings = validate({
+      syncTime: true,
+      opening: defaults.opening,
+      offset: defaults.offset,
+      fast: defaults.fast,
+      focus: defaults.focus,
+      jet: defaults.jet,
+      slope: defaults.slope,
+      packing: defaults.packing,
+      seed: defaults.seed,
+      bounce: defaults.bounce,
+      cohesion: defaults.cohesion,
+      bend: defaults.bend,
       cells: defaults.cells,
       railSpeed: defaults.railSpeed,
       fullScale: defaults.fullScale,
@@ -4368,6 +4639,7 @@ $('upload').onchange = async (e) => {
       lunarSpin: defaults.lunarSpin,
       bearing: defaults.bearing,
       ...saved.settings,
+      ...(saved.settings.bend === undefined ? { shell: defaults.shell } : {}),
     });
     comparing = saved.comparing;
     cell =

@@ -1,6 +1,10 @@
+import { aperture } from './portal.js';
+import { contacts } from './contact.js';
+import { hinges } from './can.js';
+import { flight, scheduler } from './flight.js';
 import { accelerometer } from './sensor.js';
-import { geometry, plan } from './geometry.js';
-import { particles, diskForces } from './particles.js';
+import { geometry, plan, airField } from './geometry.js';
+import { particles } from './particles.js';
 
 // Millimetres, milliseconds, unit particle masses. 1 mm/ms = 1 m/s.
 // Springs across the seam are evaluated on the unfolded portal plane.
@@ -8,8 +12,10 @@ export function simulation(p) {
   const axes = geometry(p),
     timing = plan(p);
   if (p.object === 'sensor') return accelerometer(p, axes, timing);
-  const { dt, h, frames, iterations, interval } = timing;
-  const { x, z, from, to, length, diagonal } = particles(p, h);
+  const { h, frames } = timing;
+  const body = particles(p, h);
+  const { x, z, from, to, length, diagonal } = body;
+  for (let i = 0; i < x.length; i++) x[i] += axes.offset;
   const n = x.length,
     rest = length.slice();
   const u = new Float64Array(n),
@@ -24,32 +30,45 @@ export function simulation(p) {
   const wave = p.stiffness / h,
     k = wave * wave,
     c = p.drag * wave;
-  const collide = sand || p.object === 'can' ? diskForces(n, h, k, c, sand ? p.friction : 0) : null;
-  const yieldRatio = p.yieldAt / 100,
-    plastic = Math.min(1, p.flow * dt);
+  const can = p.object === 'can';
+  const collide = contacts(p, body, h, k, c);
+  const bend = can ? hinges(p, body, h, k, c) : null;
+  const gate = aperture(p, axes, x, z, u, v, transferred);
+  const wind = airField(p, axes);
+  const coast = flight(p, axes, timing, x, z, u, v, null, h / 2, () => {
+    pairs = collide(u, v, fx, fz, transferred, true);
+    peakPairs = Math.max(peakPairs, pairs);
+    if (pairs) collide(u, v, fx, fz, transferred, true);
+  });
+  let pairs = 0,
+    peakPairs = 0;
+  const factors = Float64Array.from(diagonal, (d) => (d ? p.shear : 1));
+  const yieldRatio = p.yieldAt / 100;
   const minRatio = p.minLength / 100,
     maxRatio = p.maxLength / 100;
   const sourceGravity = -axes.direction * 0.001 * p.gravity;
   const exitGravity = -0.001 * (moon ? p.moonG : p.gravity);
   const radius = h * 0.5;
   const barrier = Math.max(0, p.stop - radius);
-  const airResponse = 1 - Math.exp(-p.air * dt);
-  let elapsed = 0,
-    hit = false,
+  let hit = false,
     total = 0,
     frame = 0;
   v.fill(moon ? 0 : p.speed);
 
-  function internalForces() {
+  function internalForces(dt) {
+    const plastic = Math.min(1, p.flow * dt);
     fx.fill(0);
     fz.fill(0);
-    if (collide) collide(x, z, u, v, fx, fz);
+    pairs = collide(u, v, fx, fz, transferred);
+    peakPairs = Math.max(peakPairs, pairs);
+    if (bend) bend(u, v, fx, fz, strain, plastic);
     for (let e = 0; e < from.length; e++) {
       const i = from[e],
         j = to[e],
         dx = x[j] - x[i],
         dz = z[j] - z[i];
       const d = Math.sqrt(dx * dx + dz * dz) || 1e-12,
+        inv = 1 / d,
         l = rest[e],
         dl = d - l;
       const extra = Math.abs(dl) - l * yieldRatio;
@@ -60,8 +79,8 @@ export function simulation(p) {
         strain[i] += deformation;
         strain[j] += deformation;
       }
-      const rate = ((u[j] - u[i]) * dx + (v[j] - v[i]) * dz) / d;
-      const force = ((k * dl + c * rate) * (diagonal[e] ? p.shear : 1)) / d;
+      const rate = ((u[j] - u[i]) * dx + (v[j] - v[i]) * dz) * inv;
+      const force = (k * dl + c * rate) * factors[e] * inv;
       fx[i] += force * dx;
       fx[j] -= force * dx;
       fz[i] += force * dz;
@@ -69,51 +88,80 @@ export function simulation(p) {
     }
   }
 
-  function integrate(events) {
-    elapsed += dt;
-    internalForces();
-    const floor = axes.sweep * elapsed - axes.height + radius;
+  const support = axes.sweep || moon;
+  const closing = axes.height / axes.sweep;
+  const floorLaunch = p.scene === 'floor';
+  const front = Math.max(...z);
+  const clear = axes.half - radius;
+  const rebound = sand ? p.bounce / 100 : 0;
+  function integrate(events, dt, elapsed) {
+    internalForces(dt);
+    const sweep = elapsed > closing ? 0 : axes.sweep;
+    const floor = Math.min(0, axes.sweep * elapsed - axes.height) + radius;
+    const air = moon ? 1 - Math.exp(-p.air * dt) : 0;
+    const stopped = elapsed > closing && elapsed - dt <= closing;
     for (let i = 0; i < n; i++) {
       const outside = transferred[i];
-      const gravity = outside ? exitGravity * axes.sin : sourceGravity;
       u[i] += dt * (fx[i] - (outside ? exitGravity * axes.cos : 0));
-      v[i] += dt * (gravity + fz[i]);
-      if (!outside && moon) v[i] += (p.speed - v[i]) * airResponse;
-      x[i] += dt * u[i];
-      z[i] += dt * v[i];
-      if (!outside && (axes.sweep || moon) && z[i] < floor) {
-        z[i] = floor;
-        v[i] = Math.max(axes.sweep, v[i]);
+      v[i] += dt * (fz[i] + (outside ? exitGravity * axes.sin : sourceGravity));
+
+      if (moon) wind(i, x, z, u, v, outside, air);
+      if (!outside && support && z[i] + v[i] * dt < floor) {
+        // Support moves in unfolded coordinates until the press reaches it.
+        v[i] = Math.max(sweep, v[i]);
         if (sand) u[i] *= Math.max(0, 1 - p.friction * c * dt);
       }
-      if (!outside && z[i] >= 0) {
-        const before = axes.incoming(u[i], v[i]);
-        const normalIn = v[i],
-          tangentIn = u[i];
-        const remainder = normalIn > 0 ? Math.min(dt, z[i] / normalIn) : 0;
-        [u[i], v[i]] = axes.cross(u[i], v[i]);
-        const after = axes.outgoing(u[i], v[i]);
-        x[i] += (u[i] - tangentIn) * remainder;
-        z[i] = v[i] * remainder;
-        // A transfer is a single event, even for a negative outgoing normal.
-        transferred[i] = 1;
+      if (
+        (outside || (z[i] + v[i] * dt < 0 && (!support || floor < 0))) &&
+        Math.abs(x[i]) + Math.abs(u[i] * dt) < clear
+      ) {
+        x[i] += dt * u[i];
+        z[i] += dt * v[i];
+        if (!outside && support && z[i] < floor) z[i] = floor;
+      } else if (
+        gate.move(i, dt, elapsed, radius, radius, events, !outside && support ? floor : -Infinity)
+      )
         total++;
-        events.push({ i, time: elapsed - remainder, before, after, normalIn, normalOut: v[i] });
-      }
-      if (impact && transferred[i] && z[i] >= barrier) {
+      if (stopped && !transferred[i] && z[i] > 0) v[i] -= axes.sweep;
+      if (impact && transferred[i] && z[i] >= barrier && Math.abs(x[i]) <= axes.half + radius) {
         hit = true;
         z[i] = barrier;
-        v[i] = Math.min(0, v[i]);
+        v[i] = Math.min(v[i], -rebound * v[i]);
         if (sand) u[i] *= Math.max(0, 1 - p.friction * c * dt);
       }
     }
   }
+  const advance = scheduler(timing, n, integrate, (t, dt) => {
+    if (total === n) {
+      pairs = 0;
+      return coast(t, dt);
+    }
+    // Exact uniform free fall, or static equilibrium before the press
+    // arrives. Leave at least one contact radius for the detailed solver.
+    if (t === 0 || (!total && t * p.speed < -front)) {
+      const end = t + dt;
+      const gravity = floorLaunch ? sourceGravity : 0;
+      if (
+        !moon &&
+        !sand &&
+        p.fast &&
+        front + end * (p.speed + 0.5 * end * gravity) < -radius - axes.rim * 0.12
+      ) {
+        for (let i = 0; i < n; i++) {
+          z[i] += dt * (p.speed + gravity * (t + dt * 0.5));
+          v[i] = p.speed + gravity * end;
+        }
+        return true;
+      }
+    }
+    return false;
+  });
 
   function sample() {
     if (frame >= frames) return null;
     const events = [];
-    if (frame > 0) for (let j = 0; j < iterations; j++) integrate(events);
-    const t = frame * interval;
+    const t = timing.timeAt(frame);
+    const cruising = advance(t, events) && total === n;
     const data = new Float32Array(n * 4);
     let peak = 0,
       sumU = 0,
@@ -121,7 +169,7 @@ export function simulation(p) {
       minX = Infinity,
       maxX = -Infinity;
     for (let i = 0; i < n; i++) {
-      if (!Number.isFinite(x[i] + z[i] + u[i] + v[i]) || Math.abs(x[i]) + Math.abs(z[i]) > 1e7)
+      if (!Number.isFinite(x[i] + z[i] + u[i] + v[i]) || Math.abs(x[i]) + Math.abs(z[i]) > 1e10)
         throw Error('The simulation diverged. Reduce the speed or the solver safety factor.');
       const index = i * 4;
       data[index] = x[i];
@@ -156,6 +204,10 @@ export function simulation(p) {
       relativeSpeed,
       tangent: total ? along + p.slide : 0,
       hit,
+      rimHits: gate.contacts,
+      pairs,
+      peakPairs,
+      coast: cruising,
     };
   }
   return { sample, n, timing };

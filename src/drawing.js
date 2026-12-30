@@ -1,4 +1,4 @@
-import { geometry } from './geometry.js';
+import { geometry, jetWidth, jetSpeed } from './geometry.js';
 
 import { layout, envelope } from './camera.js';
 import { brush, stick, lunarScene } from './art.js';
@@ -27,14 +27,15 @@ function paintEntry(b, view, p, t, finished) {
   const { sourceBox: rect, source, k, baseline, compact, rows, stacked } = view;
   const [x, y] = source(0, 0, t),
     L = k * p.size,
-    half = Math.min(rect.w * 0.437, L * 0.74);
+    half = geometry(p).half * k,
+    rim = geometry(p).rim * k;
   const thick = Math.min(18, Math.max(6, L * 0.087));
   const floor = p.scene === 'floor',
     moon = p.scene === 'moon';
   b.clip(rect);
   if (p.grid) grid(rect, compact ? 18 : 24);
   else box(rect.x, rect.y, rect.w, rect.h, isNight() ? '#11171e' : '#f7f9fb');
-  const plinth = (py) => {
+  const plinth = (py, half = Math.max(geometry(p).half * k, L * 0.58)) => {
     const H = rect.y + rect.h - py;
     if (H <= 0) return;
     box(
@@ -149,7 +150,7 @@ function paintEntry(b, view, p, t, finished) {
     const dist = baseline - y;
     for (let j = 0; j < 38; j++) {
       const f = (j * 0.618 + (t * p.speed * k) / dist) % 1;
-      const sx = x + Math.sin(j * 59) * half * (1.22 - f * 0.33);
+      const sx = x + Math.sin(j * 59) * jetWidth(half, dist * (1 - f)) * 0.96;
       const sy = baseline - dist * f;
       line(
         sx,
@@ -179,13 +180,13 @@ function paintEntry(b, view, p, t, finished) {
   }
   c.translate(x, y);
   if (!floor) c.rotate(Math.PI);
-  rail(half, thick, p.orange);
+  rail(half, thick, rim, p.orange);
   c.restore();
   return () => {
     b.clip(rect);
     c.translate(x, y);
     if (!floor) c.rotate(Math.PI);
-    rail(half, thick, p.orange, true);
+    rail(half, thick, rim, p.orange, true);
     c.restore();
   };
 }
@@ -195,11 +196,12 @@ function paintExit(b, view, p, t) {
   const { dest, exitBox: rect, q, compact } = view;
   const [x, y] = dest(0, 0, t),
     rot = Math.PI / 2 - (p.angle * Math.PI) / 180;
-  const half = 0.75 * p.size * q,
+  const half = geometry(p).half * q,
+    rim = geometry(p).rim * q,
     thick = Math.min(17, Math.max(5, half * 0.12));
   const moon = p.scene === 'moon';
   b.clip(rect);
-  if (moon) lunarScene(b, rect, p.angle === 90 ? y + 2 : 0);
+  if (moon) lunarScene(b, rect, p.angle === 90 && !view.distance ? y + 2 : 0);
   else if (p.grid) grid(rect, compact ? 18 : 24);
   else box(rect.x, rect.y, rect.w, rect.h, isNight() ? '#11171e' : '#f7f9fb');
   if (!moon && !p.slide && p.scene !== 'floor' && p.angle > 8 && p.angle < 85) {
@@ -237,7 +239,30 @@ function paintExit(b, view, p, t) {
   }
   c.translate(x, y);
   c.rotate(rot);
-  rail(half, thick, p.blue);
+  if (moon && p.jet) {
+    // Tracer lines sample the same expanding envelope as the air force.
+    const length = 2 * q * p.size;
+    const end = jetWidth(half, length);
+    poly(
+      [
+        [-half, 0],
+        [half, 0],
+        [end, -length],
+        [-end, -length],
+      ],
+      ramp(0, 0, 0, -length, '#6abfff2c', '#8fcaff0e', '#9dd9ff00'),
+    );
+    for (let j = 0; j < 90; j++) {
+      const r = 0.96 * Math.sin(j * 47.1 + 2);
+      const f = (j * 0.618034 + (t * jetSpeed(p, 0)) / (2 * p.size)) % 1;
+      const d = (length * f) / (2 - f),
+        e = Math.min(length, d + Math.max(1, length * (0.059 - 0.04 * f)));
+      const ax = r * jetWidth(half, d),
+        bx = r * jetWidth(half, e);
+      line(ax, -d, bx, -e, 'rgba(143,216,255,' + 0.68 * (1 - f) + ')', compact ? 0.9 : 1.5);
+    }
+  }
+  rail(half, thick, rim, p.blue);
   if (p.slide && p.arrows)
     arrow(
       -Math.sign(p.slide) * 15,
@@ -265,7 +290,7 @@ function paintExit(b, view, p, t) {
     b.clip(rect);
     c.translate(x, y);
     c.rotate(rot);
-    rail(half, thick, p.blue, true);
+    rail(half, thick, rim, p.blue, true);
     c.restore();
   };
 }
@@ -305,6 +330,45 @@ function material(b, view, p, f, right, colors, hits, selection) {
   const r = Math.max(0.19, (pitch * p.radius) / 200);
   // Bucket by tint and fill a single path per shade. Overlapping particles
   // retain their coverage even at fractional pixel spacing.
+  if (p.object === 'can') {
+    // Preserve the open lid. Join only consecutive stations of the same
+    // shell, clipping a link at the seam when its ends are in different views.
+    const w = Math.max(2.2, 2 * r),
+      d = f.data;
+    c.lineCap = 'round';
+    for (let pass = 0; pass < 3; pass++)
+      for (let i = 4; i < d.length; i += 4) {
+        const a = !!d[i - 1] === right,
+          b = !!d[i + 3] === right;
+        if (!a && !b) continue;
+        let x = d[i - 4],
+          z = d[i - 3],
+          X = d[i],
+          Z = d[i + 1];
+        if (a !== b) {
+          const f = Math.abs(z) / (Math.abs(z) + Math.abs(Z) || 1),
+            edge = x + f * (X - x);
+          if (!a) {
+            x = edge;
+            z = 0;
+          } else {
+            X = edge;
+            Z = 0;
+          }
+        }
+        const xy = project(x, z, f.t),
+          XY = project(X, Z, f.t);
+        const level = p.heat
+          ? Math.min(80, Math.round((4000 * (d[i - 2] + d[i + 2])) / p.scale))
+          : 0;
+        line(
+          ...xy,
+          ...XY,
+          pass === 0 ? (dark ? '#8ba7bf' : '#233b50') : pass === 1 ? colors[level] : '#ffffff75',
+          pass === 0 ? w + 1.6 : pass === 1 ? w : Math.min(1, w * 0.22),
+        );
+      }
+  }
   const buckets = [];
   let marker = null;
   for (let i = 0; i < f.data.length; i += 4) {
@@ -330,18 +394,23 @@ function material(b, view, p, f, right, colors, hits, selection) {
     c.fill();
   }
   // A low-opacity underlayer keeps the silhouette continuous when zoomed out.
-  if (!sand && p.radius > 77) {
+  if (p.object !== 'can' && !sand && p.radius > 77) {
     c.fillStyle = dark ? '#a6ccebaf' : '#24384e72';
     for (const list of buckets) if (list) disks(list, r * 1.32);
   }
-  buckets.forEach((list, level) => {
-    c.fillStyle = sand ? grain[level] : !isNight() && dark && level < 2 ? '#c7e2ff' : colors[level];
-    disks(list, r);
-    if (r > 1.85) {
-      c.fillStyle = '#ffffff50';
-      disks(list, r * 0.38, -r * 0.37);
-    }
-  });
+  if (p.object !== 'can')
+    buckets.forEach((list, level) => {
+      c.fillStyle = sand
+        ? grain[level]
+        : !isNight() && dark && level < 2
+          ? '#c7e2ff'
+          : colors[level];
+      disks(list, r);
+      if (r > 1.85) {
+        c.fillStyle = '#ffffff50';
+        disks(list, r * 0.38, -r * 0.37);
+      }
+    });
   if (marker) {
     c.beginPath();
     c.arc(...marker, r + 5, 0, Math.PI * 2);
@@ -472,7 +541,14 @@ export function renderScene(canvas, p, runs, index, compare, selection) {
       line(0, H - 2, W * f.fraction, H - 2, color, 2.5);
     } else {
       tag(pad, moon ? 'Earth' : p.scene === 'floor' ? 'Floor launch' : 'Entrance', p.orange);
-      tag(E.x + pad, (moon ? 'Moon' : 'Exit') + ' · ' + p.angle + '°', p.blue, moon);
+      tag(
+        E.x + pad,
+        view.distance
+          ? (view.distance / 1000).toFixed(view.distance < 10000 ? 2 : 1) + ' m from blue'
+          : (moon ? 'Moon' : 'Exit') + ' · ' + p.angle + '°',
+        p.blue,
+        moon,
+      );
       if (!compact && f.fraction > 0)
         text(speed(f).toFixed(1) + ' m/s', W - 18, 20, 13, moon ? '#d2edff' : ink, 670, 'right');
       const info =

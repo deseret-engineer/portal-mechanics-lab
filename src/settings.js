@@ -12,30 +12,32 @@ export const setups = {
   moon: 'Moon portal',
 };
 export const rules = {
-  A: [
-    'Platform',
-    'Keep the same speed and direction in the original platform frame. A resting particle stays at rest at the instant it crosses.',
-  ],
+  A: ['Platform', 'Keep the velocity vector measured from the original platform.'],
   B: [
     'Object',
-    'Preserve relative velocities within the object’s system. The exit turns the motion of all the parts together, including the approach speed of the entrance.',
+    'Rotate the object’s motion with the portals, preserving relative velocities within the object.',
   ],
-  C: [
-    'Blue exit',
-    'Start at rest relative to the blue portal. If it slides, each particle leaves with that same sideways velocity.',
-  ],
+  C: ['Blue exit', 'Start at rest relative to the blue portal, even when it moves.'],
 };
 // Label, unit, default, minimum, maximum, increment
 export const controls = {
   speed: ['Press speed', 'm/s', 125, 1, 2000, 1],
   angle: ['Exit angle', '°', 45, 0, 90, 1],
   slide: ['Blue portal slide', 'm/s', 0, -250, 250, 1],
-  loop: ['Loop length', 's', 4.6, 0.5, 120, 0.1],
+  loop: ['Playback loop', 's', 4.6, 0.5, 600, 0.1],
   hold: ['Hold at end', '%', 5, 0, 90, 1],
   size: ['Side length', 'mm', 200, 50, 500, 1],
   resolution: ['Particles per side', '', 80, 12, 160, 1],
   wall: ['Wall thickness', 'rows', 4, 1, 60, 1],
-  shell: ['Can wall', 'rows', 2, 1, 6, 1],
+  shell: ['Wall gauge', '×', 1, 0.25, 6, 0.05],
+  bend: ['Hinge yield angle', '°', 7, 1, 60, 1],
+  opening: ['Opening width', '%', 150, 10, 300, 1],
+  offset: ['Object offset', '%', 0, -200, 200, 1],
+  slope: ['Pile angle', '°', 34, 10, 60, 1],
+  packing: ['Initial spacing', '%', 101, 100, 135, 1],
+  seed: ['Pattern seed', '', 42, 1, 99999, 1],
+  bounce: ['Grain rebound', '%', 18, 0, 100, 1],
+  cohesion: ['Grain cohesion', '%', 0, 0, 100, 1],
   gap: ['Starting gap', 'mm', 65, 0, 400, 1],
   gravity: ['Gravity', 'm/s²', 9.81, 0, 10000, 0.01],
   orbit: ['Moon orbital speed', 'm/s', 1022, 0, 1800, 1],
@@ -44,6 +46,7 @@ export const controls = {
   bearing: ['Orbit direction', '°', 0, -180, 180, 1],
   moonG: ['Lunar gravity', 'm/s²', 1.62, 0, 100, 0.01],
   air: ['Air response', '/ms', 0.8, 0.01, 10, 0.01],
+  jet: ['Jet speed vs. air', '%', 100, 0, 250, 1],
   stop: ['Plate distance', 'mm', 100, 10, 1500, 1],
   friction: ['Grain friction', '', 0.45, 0, 2, 0.01],
   cells: ['Accelerometers', '', 8, 3, 12, 1],
@@ -59,10 +62,10 @@ export const controls = {
   flow: ['Permanent deformation rate', '/ms', 120, 0, 600, 1],
   minLength: ['Min. rest length', '%', 55, 10, 100, 1],
   maxLength: ['Max. rest length', '%', 160, 100, 400, 1],
-  duration: ['Simulated time', 'ms', 4.56, 0.01, 100, 0.001],
+  duration: ['Simulated time', 'ms', 4.56, 0.01, 10000, 0.001],
   steps: ['Solver safety factor', '', 0.25, 0.08, 0.28, 0.01],
   samples: ['Frames per run', '', 153, 40, 300, 1],
-  radius: ['Particle diameter', '%', 98, 40, 175, 1],
+  radius: ['Drawn diameter', '%', 98, 40, 175, 1],
   scale: ['Strain scale', '%', 24, 1, 100, 1],
   zoom: ['Magnification', '×', 1, 0.5, 2, 0.05],
 };
@@ -73,6 +76,9 @@ export const defaults = {
   orbitalMotion: true,
   trails: true,
   fit: true,
+  fast: true,
+  focus: true,
+  syncTime: true,
   repeat: true,
   heat: true,
   arrows: true,
@@ -85,7 +91,7 @@ export const defaults = {
 };
 export function validate(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input))
-    throw Error('Select a Portal Debate settings file.');
+    throw Error('Select a Portal Mechanics Lab settings file.');
   const out = {};
   for (const [k, base] of Object.entries(defaults)) {
     const value = input[k],

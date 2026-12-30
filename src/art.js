@@ -74,7 +74,7 @@ export function brush(c) {
     dot(x, y - 0.2, r * 0.76, '#c3d2df');
     line(x - 0.4 * r, y + 0.25 * r, x + 0.4 * r, y - 0.25 * r, '#36526a', 0.75);
   }
-  function rail(half, thick, color, face = false) {
+  function rail(half, thick, rim, color, face = false) {
     const y = thick;
     if (!face) {
       box(
@@ -87,28 +87,28 @@ export function brush(c) {
         '#14283d',
       );
       line(-half + 2, y * 0.4, half - 2, y * 0.4, '#a1b6d1', 0.8);
-      for (const d of [-1, 1]) {
-        const end = d * half;
-        box(
-          end - y * 0.38,
-          -1,
-          0.76 * y,
-          y + 2,
-          ramp(0, 0, 0, y, '#d6e3ed', '#899eb4', '#53687e'),
-          1.5,
-          '#223950',
-        );
-        bolt(end, y * 0.51, y * 0.17);
-      }
       return;
+    }
+    for (const d of [-1, 1]) {
+      const end = d * (half + rim / 2);
+      box(
+        end - rim / 2,
+        -rim * 0.12,
+        rim,
+        y + rim * 0.12,
+        ramp(0, 0, 0, y, '#e1eaf0', '#91a6bd', '#556b83'),
+        Math.min(1.5, rim * 0.15),
+        '#223950',
+      );
+      if (rim > 2) bolt(end, y * 0.52, Math.min(rim * 0.23, y * 0.18));
     }
     c.save();
     c.shadowColor = color;
     c.shadowBlur = 9;
     const t = Math.max(1.5, y * 0.32);
-    box(-half + 1, -t / 2, half * 2 - 2, t, color, t / 2);
+    box(-half, -t / 2, half * 2, t, color, Math.min(t / 2, half));
     c.shadowBlur = 0;
-    line(-half + 2, -t * 0.15, half - 2, -t * 0.15, '#ffffffbc', Math.min(1, t * 0.28));
+    line(-half * 0.99, -t * 0.15, half * 0.99, -t * 0.15, '#ffffffbc', Math.min(1, t * 0.28));
     c.restore();
   }
   function grid(rect, spacing) {

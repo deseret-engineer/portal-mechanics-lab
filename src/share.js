@@ -87,7 +87,9 @@ export function readExperiment(hash, rates) {
   }
   return {
     settings,
-    comparing: readLinkValue(false, params.get('compare') ?? '0'),
+    // Existing v1 links omit compare for a single case. Only a fresh
+    // visit with no settings fragment defaults to all three cases.
+    comparing: !hash || readLinkValue(false, params.get('compare') ?? '0'),
     rate,
     cell,
     peak: readLinkValue(false, params.get('peak') ?? '0'),

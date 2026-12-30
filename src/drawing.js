@@ -5,16 +5,18 @@ import { brush, stick, lunarScene } from './art.js';
 export { layout } from './camera.js';
 
 const isNight = () => document.documentElement.dataset.theme === 'dark';
-export function surface(canvas) {
-  const w = canvas.clientWidth,
-    h = canvas.clientHeight;
-  const density = Math.min(
-    2.5,
-    Math.max(
-      canvas.id === 'scene' || canvas.id === 'stitchedScene' ? 2 : 1,
-      window.devicePixelRatio || 1,
-    ),
-  );
+export function surface(canvas, size) {
+  const w = size?.w ?? canvas.clientWidth,
+    h = size?.h ?? canvas.clientHeight;
+  const density =
+    size?.density ??
+    Math.min(
+      2.5,
+      Math.max(
+        canvas.id === 'scene' || canvas.id === 'stitchedScene' ? 2 : 1,
+        window.devicePixelRatio || 1,
+      ),
+    );
   if (canvas.width !== Math.round(w * density) || canvas.height !== Math.round(h * density)) {
     canvas.width = Math.round(w * density);
     canvas.height = Math.round(h * density);
@@ -771,8 +773,8 @@ function hitList(count) {
     result: () => hitBuffer.subarray(0, length),
   };
 }
-export function renderScene(canvas, p, runs, index, compare, selection) {
-  const { ctx: c, w, h } = surface(canvas);
+export function renderScene(canvas, p, runs, index, compare, selection, size) {
+  const { ctx: c, w, h } = surface(canvas, size);
   const b = brush(c),
     { text, box, line, dot, scaleMark } = b;
   const ids = compare ? ['A', 'B', 'C'] : [p.rule];

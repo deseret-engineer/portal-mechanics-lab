@@ -68,6 +68,14 @@ try {
       };
     });
   await settle();
+  assert.equal(await page.getAttribute('#compare', 'aria-pressed'), 'true');
+  assert.equal(await page.evaluate(() => location.hash), '');
+  assert.match(await page.innerText('#metrics'), /C · Blue exit/);
+  await option('A');
+  await page.waitForFunction(() => location.hash === '#v=1');
+  await page.reload();
+  await settle();
+  assert.equal(await page.getAttribute('#compare', 'aria-pressed'), 'false');
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1040 });
     await seek(0);
@@ -249,6 +257,7 @@ try {
   await click('save');
   const file = await (await download).path();
   await click('reset');
+  assert.equal(await page.getAttribute('#compare', 'aria-pressed'), 'true');
   await page.locator('#upload').setInputFiles(file);
   await settle();
   assert.equal(await control('speed').inputValue(), '2000');

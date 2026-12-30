@@ -110,8 +110,8 @@ function hoop(b, view, p, front, dark) {
   c.restore();
 }
 
-export function renderStitched(canvas, p, runs, index, comparison, selection) {
-  const { ctx: c, w, h } = surface(canvas);
+export function renderStitched(canvas, p, runs, index, comparison, selection, size) {
+  const { ctx: c, w, h } = surface(canvas, size);
   const b = brush(c),
     colors = palette(p),
     dark = document.documentElement.dataset.theme === 'dark';

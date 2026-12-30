@@ -32,6 +32,7 @@ const worker = flatten([
   'engine',
   'worker',
 ]);
+const gifWorker = flatten(['gif', 'gif-worker']);
 const app = flatten([
   'settings',
   'sand',
@@ -44,6 +45,8 @@ const app = flatten([
   'insight',
   'meters',
   'share',
+  'playback',
+  'export',
   'app',
 ]);
 const html = read('shell.html')
@@ -53,6 +56,8 @@ const html = read('shell.html')
     () =>
       '<script type="module">\nconst WORKER_SOURCE=' +
       JSON.stringify(worker) +
+      ';\nconst GIF_WORKER_SOURCE=' +
+      JSON.stringify(gifWorker) +
       ';\n' +
       app +
       '\n</script>',

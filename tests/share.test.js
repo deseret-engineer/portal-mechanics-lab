@@ -5,12 +5,17 @@ import { experimentHash, publicExperimentURL, readExperiment } from '../src/shar
 
 const read = (hash) => readExperiment(hash, ['.1', '.25', '.5', '1', '2', '4']);
 
-test('A normal visit and a default setup link produce the same playing experiment', () => {
+test('The homepage compares all three cases and legacy single-case links stay single', () => {
   const base = read('');
   assert.deepEqual(base.settings, defaults);
   assert.equal(base.frame, null);
-  assert.equal(experimentHash(base), '#v=1');
-  assert.deepEqual(read('#v=1'), base);
+  assert.equal(base.comparing, true);
+  assert.equal(experimentHash(base), '#v=1&compare=1');
+  assert.deepEqual(read(experimentHash(base)), base);
+  assert.deepEqual(read('#v=1'), { ...base, comparing: false });
+  assert.equal(read('#v=1&rule=B').comparing, false);
+  assert.equal(read('#v=1&compare=0').comparing, false);
+  assert.equal(experimentHash({ ...base, comparing: false }), '#v=1');
   assert.equal(
     publicExperimentURL('#v=1'),
     'https://deseret-engineer.github.io/portal-mechanics-lab/#v=1',

@@ -1,3 +1,5 @@
+import { cycleMs, speedLabel, frameAt, positionAt } from './playback.js';
+import { exportGif } from './export.js';
 import { renderStitched } from './stitched.js';
 import { experimentHash, metricOptions, publicExperimentURL, readExperiment } from './share.js';
 import { meterPanel } from './meters.js';
@@ -11,6 +13,7 @@ const $ = (id) => document.getElementById(id);
 const icons = {
   sun: 'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
   link: 'M9 15l6-6m-3-3 2.5-2.5a4.25 4.25 0 0 1 6 6L17 13M7 11l-3.5 3.5a4.25 4.25 0 0 0 6 6L12 18',
+  film: 'M3 4h18v16H3zM7 4v16M17 4v16M3 9h4m-4 6h4M17 9h4m-4 6h4M10 9l4 3-4 3z',
   save: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
   load: 'M12 15V3M7 8l5-5 5 5M4 15v5h16v-5',
   help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3v.2',
@@ -135,7 +138,7 @@ function writeLink() {
     metric: $('metric').value,
     frame: playing ? null : cursor,
   });
-  if (hash !== location.hash && !(hash === '#v=1' && !location.hash)) {
+  if (hash !== location.hash && !(hash === '#v=1&compare=1' && !location.hash)) {
     try {
       history.replaceState(history.state, '', hash);
     } catch {
@@ -145,7 +148,9 @@ function writeLink() {
   }
   return hash;
 }
+let cancelExport;
 function openLink() {
+  cancelExport?.();
   clearTimeout(linkTimer);
   const rates = [...$('rate').options].map((o) => o.value);
   let view;
@@ -299,11 +304,24 @@ function setPlaying(value) {
   $('play').innerHTML = icon(playing ? 'pause' : 'play', 19);
   $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
 }
+let showingTail;
+function updateRates() {
+  const rate = $('rate');
+  showingTail = !!timing.split && cursor >= timing.split;
+  for (const option of rate.options)
+    option.textContent = speedLabel(settings, timing, option.value, cursor);
+  const label = document.querySelector('[for=basic-loop]');
+  if (label) {
+    label.textContent = rate.value === '1' ? 'Playback loop' : 'Custom loop';
+    label.title = 'Editing sets the playback length, including the end hold.';
+  }
+}
 function seek(frame) {
   requested = null;
   cursor = Math.min(end(), Math.max(0, frame));
   updateLink();
-  phase = ((1 - settings.hold / 100) * cursor) / end();
+  phase = (1 - settings.hold / 100) * positionAt(timing, $('rate').value, cursor);
+  if (showingTail !== (!!timing.split && cursor >= timing.split)) updateRates();
   previous = 0;
   invalidate();
 }
@@ -409,7 +427,11 @@ function numericField(key, target, quick) {
       slider.value = value;
       rangeFill(slider);
       if (key !== 'loop') recalculate();
-      else updateLink();
+      else {
+        $('rate').value = '1';
+        updateRates();
+        seek(cursor);
+      }
     };
     slider.oninput = () => {
       box.value = slider.value;
@@ -462,6 +484,7 @@ function sync() {
   $('basic').replaceChildren();
   for (const key of ['speed', 'angle', 'slide', 'opening', 'loop'])
     numericField(key, $('basic'), true);
+  updateRates();
   const speedName = { moon: 'Air speed', floor: 'Launch speed' }[settings.scene] || 'Press speed';
   $('basic').querySelector('label').textContent = speedName;
   document.querySelector('[for=basic-opening]').textContent =
@@ -701,6 +724,7 @@ function invalidate() {
 }
 function tick(now) {
   queued = false;
+  if (cancelExport) return;
   const ready = countThrough();
   if (requested) {
     const key = runs[settings.rule]?.[requested];
@@ -710,10 +734,13 @@ function tick(now) {
       message('This crossing did not occur during the run.');
     }
   }
-  if (playing && ready >= cursor) {
-    const step = previous ? Math.min(120, now - previous) : 0;
+  const rate = $('rate').value;
+  // A real-time run needs every snapshot ready before its clock starts.
+  const canPlay = playing && ready >= cursor && (rate !== 'realtime' || ready === end());
+  if (canPlay) {
+    const step = previous ? Math.max(0, now - previous) : 0;
     const fraction = 1 - settings.hold / 100;
-    phase += (step * Number($('rate').value)) / (1000 * settings.loop);
+    phase += (rate === 'realtime' ? step : Math.min(120, step)) / cycleMs(settings, timing, rate);
     if (phase >= 1 && ready === end()) {
       if (settings.repeat) phase %= 1;
       else {
@@ -722,18 +749,19 @@ function tick(now) {
       }
     }
     if (ready < end()) phase = Math.min(phase, (fraction * ready) / end());
-    const next = Math.min(ready, Math.round((end() * phase) / fraction));
+    const next = Math.min(ready, frameAt(timing, rate, phase / fraction));
     if (next !== cursor) {
       cursor = next;
+      if (showingTail !== (!!timing.split && cursor >= timing.split)) updateRates();
       redraw = true;
     }
   }
-  previous = now;
+  previous = canPlay ? now : 0;
   if (redraw) {
     redraw = false;
     render();
   }
-  if (playing && ready >= cursor) queueTick();
+  if (canPlay && playing) queueTick();
 }
 $('play').onclick = toggle;
 $('restart').onclick = () => {
@@ -752,7 +780,16 @@ $('syncTime').onchange = () => {
   settings.syncTime = $('syncTime').checked;
   updateLink();
 };
-$('rate').onchange = updateLink;
+$('rate').onchange = () => {
+  updateRates();
+  seek(cursor);
+  if ($('rate').value === 'realtime' && timing.duration < 17)
+    message(
+      'This run lasts ' +
+        timing.duration.toFixed(2) +
+        ' ms. Some frames may pass between screen refreshes.',
+    );
+};
 $('compare').onclick = () => {
   comparing = !comparing;
   if (!settings.syncTime) selected = null;
@@ -839,7 +876,7 @@ $('reset').onclick = () => {
   settings = { ...defaults };
   meters.peak = false;
   cell = 0;
-  comparing = false;
+  comparing = true;
   $('rate').value = 1;
   recalculate(true);
 };
@@ -1156,6 +1193,41 @@ $('editor').onsubmit = (e) => {
 $('help').onclick = $('notes').onclick = () => $('guide').showModal();
 for (const button of document.querySelectorAll('.close'))
   button.onclick = () => button.closest('dialog').close();
+$('exportGif').onclick = () => {
+  if (cancelExport) return;
+  cancelExport = exportGif({
+    p: { ...settings },
+    timing,
+    runs,
+    compare: comparing,
+    rate: $('rate').value,
+    selection: settings.object === 'sensor' ? cell : comparing ? null : selected,
+    peak: meters.peak,
+    ready() {
+      const failed = activeIds()
+        .map((id) => runs[id].error)
+        .find(Boolean);
+      if (failed) throw Error(failed);
+      return countThrough() === end();
+    },
+    done(error, blob) {
+      cancelExport = null;
+      previous = 0;
+      lastPaint = [];
+      invalidate();
+      if (error) message(error);
+      if (blob)
+        message(
+          'GIF ready · ' +
+            (blob.size / 1e6).toFixed(2) +
+            ' MB' +
+            (cycleMs(settings, timing, $('rate').value) < 40
+              ? ' · Minimum GIF duration 40 ms'
+              : ''),
+        );
+    },
+  });
+};
 $('save').onclick = () => {
   const file = {
     format: 'Portal Mechanics Lab 1',

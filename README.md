@@ -8,8 +8,8 @@ Does a moving portal launch a stationary object? Test three velocity rules in a 
 
 ## Try it
 
-1. Pick **Moving press** and **Square**. Use **First crossing** to see the top row reach the orange entrance. Until contact, the square should stay on the support.
-2. Click **Compare**. The three exits run at the same simulated time with the same initial conditions. Select a case to inspect it. **Sync time** holds the current time across case switches, even while another worker calculates. Different run lengths use the nearest available frame. Switch sync off to restart at zero.
+1. The homepage opens **Moving press** and **Square** in **Compare**. Use **First crossing** to see the top row reach the orange entrance. Until contact, the square should stay on the support.
+2. The three exits run at the same simulated time with the same initial conditions. Select a case to inspect it. Click **Compare** to see all three again. **Sync time** holds the current time across case switches, even while another worker calculates. Different run lengths use the nearest available frame. Switch sync off to restart at zero.
 3. Set **Blue portal slide** to 30 m/s. Switch between A and C. Click a particle to read its horizontal and vertical velocity before and after crossing.
 4. Turn on **Stitched view** below playback. Both openings line up as one hoop, with blue above orange. The dashed diameter marks the crossing plane. Drag the timeline to follow the whole object as it bends, separates or compresses.
 5. Select **Copy link** to share a run. Pause first to share an exact frame. The address updates with the settings, comparison mode, graph, sensor, playback options and Stitched view. The theme stays local. If clipboard access is blocked, copy the selected URL in the dialog.
@@ -24,6 +24,14 @@ Does a moving portal launch a stationary object? Test three velocity rules in a 
 These rules apply at transfer. Bonds, collisions, gravity and air can change velocity afterward. The press and crush plate have a solid backing across the exit. The horizontal Moon exit sits flush with the ground. The floor launch has an open exit, so a falling particle can travel behind it in A. **Exit support** counts unique particles deflected by the backing. Each comparison panel shows the incoming and outgoing material. The three exit cameras share a scale and origin at each instant. Use the plot menu to inspect transfer, contact, speed or deformation.
 
 ![Synchronized comparison of the three portal rules](docs/comparison.png)
+
+## Export and share
+
+**Export GIF** downloads the full simulation from the first frame, even when paused. It includes the current case or comparison, zoom, theme, tracking, Moon and sensor readouts, and Stitched view when open. The settings panel, transport controls and measurements graph stay out of the animation. The player returns to its previous position after export or cancellation.
+
+The browser encodes locally, including offline. Playback rate, loop length, repeat and end hold carry over. GIF uses 10 ms ticks. Very fast runs sample fewer frames to keep each delay at least 20 ms, preserving the endpoints. A two-frame GIF takes at least 40 ms. The export uses a shared palette and only rewrites changed pixels.
+
+**Copy link** preserves the chosen setup. Links share one [social preview](docs/portal-card.png) because the settings in the URL fragment are read in the browser. Run `node tools/social-card.js` after building to regenerate the image from a Moon simulation with Chromium.
 
 ## Stitched view
 
@@ -66,7 +74,7 @@ The default is a simplified aligned example. The lunar site moves at the Moon's 
 - Switch between light and dark with the sun or moon in the top bar. Your browser remembers the choice when local storage is available.
 - Click the graph or scrub the timeline to seek. Space plays or pauses when focus is outside a control. The left and right arrows step one frame.
 - **Opening** shows the clear width in millimetres and as a percentage of object size. **More settings → Opening and alignment** also sets the offset. Try a 55% opening with a 20% offset and sand. **Barrier contacts** counts distinct particles that touched the floor or a rim.
-- **Playback loop** sets real seconds at 1×, including the end hold. Under **More settings → Timing and precision**, disable **Auto duration** to simulate up to 10,000 ms. For long flights the timeline can expand the initial transfer. A dashed mark shows the scale change. Turn off **Expand transfer** for uniform time steps between frames.
+- The speed menu reports simulated seconds per real second while the object is moving. **1× Real time** follows the simulation clock once all frames are ready. Very short runs can finish between screen refreshes. Editing **Playback loop** or **Custom loop** sets a new total length in seconds, including the end hold. Under **More settings → Timing and precision**, disable **Auto duration** to simulate up to 10,000 ms. For long flights the timeline can expand the initial transfer. A dashed mark shows the scale change. Speed labels update at the mark. Real time follows timestamps across both sections. Turn off **Expand transfer** for uniform time steps between frames.
 - The square defaults to 80 × 80 particles. Settings support 12–160 particles per side and speeds up to 2,000 m/s. Large runs can take longer to calculate than to play. The worker stops at 650 million particle steps per case. Long, dense or jammed runs can reach this limit.
 - **Save** and **Load** use local JSON files in the Portal Mechanics Lab 1 format. Older Portal Debate 1 settings still load, with defaults for new controls and the new can gauge. They contain settings, comparison mode and playback rate. No settings are uploaded.
 - Switching scenarios selects a starting exit angle and preserves the active rule. The three example buttons load complete presets.

@@ -191,8 +191,8 @@ export function chart(canvas, runs, keys, metric, index, last, timing, cell = 0)
 
 // Magnify the selected cell using the solver data, without drawing an
 // extra, idealized spring. A centered proof mass corresponds to zero.
-export function cellDetail(canvas, p, f, index) {
-  const { ctx, w, h } = surface(canvas);
+export function cellDetail(canvas, p, f, index, size) {
+  const { ctx, w, h } = surface(canvas, size);
   const b = brush(ctx),
     { base, inner } = sensorSpec(p).cell(index);
   const dark = document.documentElement.dataset.theme === 'dark';

@@ -8,6 +8,21 @@
       name="description"
       content="Compare three velocity rules for moving portals with deformable objects, sand and accelerometers."
     />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Portal Mechanics Lab" />
+    <meta property="og:title" content="Portal Mechanics Lab" />
+    <meta property="og:description" content="Does a moving portal launch a stationary object? Compare three velocity rules in an interactive particle simulation." />
+    <meta property="og:url" content="https://deseret-engineer.github.io/portal-mechanics-lab/" />
+    <meta property="og:image" content="https://deseret-engineer.github.io/portal-mechanics-lab/docs/portal-card.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A square of particles passing from Earth through an orange portal and emerging from a blue portal on the Moon." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Portal Mechanics Lab" />
+    <meta name="twitter:description" content="Does a moving portal launch a stationary object? Compare three velocity rules in an interactive particle simulation." />
+    <meta name="twitter:image" content="https://deseret-engineer.github.io/portal-mechanics-lab/docs/portal-card.png" />
+    <meta name="twitter:image:alt" content="A square of particles passing from Earth through an orange portal and emerging from a blue portal on the Moon." />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 38' fill='none' stroke-width='4'%3E%3Cellipse cx='13' cy='19' rx='8' ry='16' transform='rotate(24 13 19)' stroke='%23ff7b19'/%3E%3Cellipse cx='27' cy='19' rx='8' ry='16' transform='rotate(24 27 19)' stroke='%231469fc'/%3E%3C/svg%3E"
@@ -48,6 +63,7 @@
           <button id="help" data-icon="help">How it works</button>
           <button id="load" data-icon="load" title="Load a settings file">Load</button>
           <button id="save" data-icon="save" title="Save a settings file">Save</button>
+          <button id="exportGif" data-icon="film" title="Download a GIF of the full run with all open simulation views">Export GIF</button>
           <button
             id="copyLink"
             class="primary"
@@ -68,6 +84,17 @@
         <input id="linkText" type="text" readonly />
       </dialog>
     </header>
+    <dialog id="gifDialog" aria-labelledby="gifTitle">
+      <div class="dialogHead">
+        <h2 id="gifTitle">Export GIF</h2>
+        <button id="gifCancel" type="button">Cancel</button>
+      </div>
+      <canvas id="gifPreview" aria-label="Animation preview" hidden></canvas>
+      <div class="gifFoot">
+        <span id="gifStatus"></span>
+        <progress id="gifProgress" aria-label="GIF export progress"></progress>
+      </div>
+    </dialog>
     <main>
       <section class="stage card" aria-label="Experiment">
         <div class="tabrow">
@@ -138,13 +165,14 @@
             value="0"
           />
           <output id="clock">0.00 ms</output>
-          <select id="rate" aria-label="Playback speed">
-            <option value=".1">0.1×</option>
-            <option value=".25">0.25×</option>
-            <option value=".5">0.5×</option>
-            <option value="1" selected>1×</option>
-            <option value="2">2×</option>
-            <option value="4">4×</option>
+          <select id="rate" aria-label="Playback speed relative to real time" title="Playback speed relative to real time">
+            <option value=".1"></option>
+            <option value=".25"></option>
+            <option value=".5"></option>
+            <option value="1" selected></option>
+            <option value="2"></option>
+            <option value="4"></option>
+            <option value="realtime">1× Real time</option>
           </select>
           <button
             id="repeat"
@@ -323,9 +351,11 @@
         </p>
         <p>
           Opening width and offset are percentages of the object’s size. More settings controls
-          simulated time. Playback loop sets real seconds at 1×.
+          simulated time. Speeds are relative to real time. Choose 1× to follow the simulated clock.
+          Editing the loop sets the total playback time, including the end hold.
         </p>
         <p>
+          <b>Export GIF</b> downloads the full run with the open simulation views, playback speed and end hold.
           <b>Copy link</b> shares the setup. Pause first to include the exact frame. Save and Load
           use local files.
         </p>

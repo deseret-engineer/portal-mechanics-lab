@@ -11,12 +11,15 @@ export const setups = {
   floor: 'Floor launch',
   plate: 'Crush plate',
   moon: 'Moon portal',
+  chase: 'Portal chase',
 };
+// A 2 mph approach lasts over 100 times longer than the default press.
+export const chaseGrid = 20;
 export const rules = {
   A: {
     name: 'Platform',
-    summary: 'Keeps speed and direction',
-    detail: 'Each part keeps its speed and direction as seen from the original platform.',
+    summary: 'Keeps speed, turns at exit',
+    detail: 'Each part keeps its speed in the original platform frame. The exit redirects it.',
     color: '#067c69',
   },
   B: {
@@ -37,6 +40,8 @@ export const rules = {
 // Label, unit, default, minimum, maximum, increment
 export const controls = {
   speed: ['Press speed', 'm/s', 125, 1, 2000, 1],
+  chaseSpeed: ['Object speed', 'mph', 11, 0, 500, 0.1],
+  gateSpeed: ['Entrance speed', 'mph', 9, 0, 500, 0.1],
   angle: ['Exit angle', '°', 45, 0, 90, 1],
   slide: ['Blue portal slide', 'm/s', 0, -250, 250, 1],
   loop: ['Playback loop', 's', 4.8, 0.5, 600, 0.1],

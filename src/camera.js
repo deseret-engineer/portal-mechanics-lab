@@ -61,21 +61,36 @@ export function layout(p, w, h, comparison = false, frames = []) {
   };
   const compact = comparison || w < 600;
   const baseline = comparison ? sourceBox.y + sourceBox.h * 0.86 : h * 0.816;
+  const chase = p.scene === 'chase';
+  const chaseTop = comparison ? 29 : 62;
+  const chaseBottom = comparison ? 7 : 33;
   let k = Math.min((divider * 0.624) / L, (sourceBox.h * (comparison ? 0.63 : 0.55)) / a.height);
   // Falling material can spread on the entrance side; keep the whole
   // source in view, even if another case is already through.
   {
     let span = Math.max(a.half + a.rim, L * 0.5 + Math.abs(a.offset));
+    let behind = a.height,
+      ahead = 0;
     for (const f of frames)
-      if (f.fraction < 1)
+      if (f.fraction < 1) {
+        const radius =
+          p.object === 'sensor' ? (L / p.cells) * 0.53 : (f.spacing ?? L / p.resolution);
         for (let j = 0; j < f.data.length; j += 4)
-          if (!f.data[j + 3])
-            span = Math.max(
-              span,
-              Math.abs(f.data[j]) +
-                (p.object === 'sensor' ? (L / p.cells) * 0.53 : (f.spacing ?? L / p.resolution)),
-            );
-    k = Math.min(k, (divider * 0.46) / span);
+          if (!f.data[j + 3]) {
+            span = Math.max(span, Math.abs(f.data[j]) + radius);
+            if (chase) {
+              behind = Math.max(behind, radius - f.data[j + 1]);
+              ahead = Math.max(ahead, radius + f.data[j + 1]);
+            }
+          }
+      }
+    k = chase
+      ? Math.min(
+          (divider * 0.49) / behind,
+          (divider * 0.19) / ahead,
+          Math.max(8, sourceBox.h - chaseTop - chaseBottom) / (2 * span),
+        )
+      : Math.min(k, (divider * 0.46) / span);
   }
   const t = frames[0]?.t || 0;
   const at = a.destination(0, 0, t);
@@ -127,7 +142,7 @@ export function layout(p, w, h, comparison = false, frames = []) {
     }
   }
   const padX = compact ? 8 : 24;
-  const top = comparison ? 8 : compact ? 36 : 44;
+  const top = chase ? (comparison ? 25 : compact ? 62 : 50) : comparison ? 8 : compact ? 36 : 44;
   const low = comparison ? 10 : compact ? 33 : 46;
   const avail = exitBox.h - top - low;
   const fit = Math.min((exitBox.w - 2 * padX) / (maxX - minX), avail / (maxY - minY));
@@ -135,8 +150,17 @@ export function layout(p, w, h, comparison = false, frames = []) {
   if (p.object === 'sensor') q = Math.min(k, q);
   q *= comparison ? 1 : p.zoom;
   k *= comparison ? 1 : p.zoom;
+  // The chase can travel many box widths. Pan the entire scene as a unit,
+  // leaving room for both the object and the moving entrance on screen.
+  const advance = chase ? a.source(0, 0, t)[0] - a.height : 0;
+  const travel = a.approachSpeed > 0 ? a.approachSpeed * t : advance;
+  const pan = chase
+    ? Math.max(0, advance * k - 0.22 * divider * Math.min(1, travel / a.height))
+    : 0;
+  const chaseY = sourceBox.y + (sourceBox.h + chaseTop - chaseBottom) / 2;
   const source = (x, z, time) => {
     const [right, up] = a.source(x, z, time);
+    if (chase) return [divider * 0.54 + (right - a.height) * k - pan, chaseY - up * k];
     const origin = p.scene === 'floor' ? sourceBox.y + sourceBox.h * 0.19 : baseline;
     return [divider / 2 + right * k, origin - up * k];
   };
@@ -153,6 +177,7 @@ export function layout(p, w, h, comparison = false, frames = []) {
     k,
     q,
     divider,
+    pan,
     baseline,
     sourceBox,
     exitBox,

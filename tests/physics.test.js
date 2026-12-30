@@ -16,6 +16,9 @@ function run(options) {
   return frames;
 }
 
+// Keep the 11:9 speed ratio but shorten the run for the full object and sensor matrices.
+const fastChase = { chaseSpeed: 440, gateSpeed: 360 };
+
 test('The press moves down. The uncontacted square rests on the platform, top row first.', () => {
   for (const [w, h] of [
     [980, 460],
@@ -43,21 +46,34 @@ test('The press moves down. The uncontacted square rests on the platform, top ro
     close(event.time, (defaults.gap + sim.timing.h / 2) / defaults.speed, 0.002);
   }
 });
-test('A preserves a vector in the room even with a moving entrance and sliding exit', () => {
+test('A redirects platform motion without changing its speed, even with a sliding or lunar exit', () => {
   for (const scene of Object.keys(setups))
     for (const angle of [0, 45, 90]) {
       const a = geometry({ ...defaults, scene, angle, slide: 40 });
+      const theta = (angle * Math.PI) / 180;
       for (const v of [
         [0, a.sweep],
         [20, 60],
         [-3, 210],
       ]) {
-        const out = a.outgoing(...a.cross(...v)),
-          original = a.incoming(...v);
-        close(out[0], original[0]);
-        close(out[1], original[1]);
+        const [x, y] = a.outgoing(...a.cross(...v));
+        const [vx, vy] = a.incoming(...v);
+        const normal = scene === 'chase' ? vx : scene === 'floor' ? -vy : vy;
+        const tangent = scene === 'chase' ? vy : vx;
+        close(Math.hypot(x, y), Math.hypot(vx, vy));
+        close(x * Math.cos(theta) + y * Math.sin(theta), normal);
+        close(x * Math.sin(theta) - y * Math.cos(theta), tangent);
       }
     }
+});
+test('A excludes the entrance sweep from the platform speed only while the press moves', () => {
+  const a = geometry({ ...defaults, scene: 'press', rule: 'A', angle: 0, slide: 35 });
+  const stopped = (defaults.size + defaults.gap) / defaults.speed;
+  const atRest = a.outgoing(...a.cross(0, defaults.speed, stopped / 2));
+  close(Math.hypot(...atRest), 0);
+  const [x, y] = a.outgoing(...a.cross(0, 20, stopped + 1));
+  close(x, 20);
+  close(y, 0);
 });
 test('B rotates pairwise velocity differences without changing their length', () => {
   const a = geometry({ ...defaults, rule: 'B', slide: -75 });
@@ -78,13 +94,76 @@ test('Default solid has 6400 particles. B keeps shape at high speed.', () => {
   close(f.width, 200, 0.001);
   close(f.peak, 0);
 });
-test('A conserves the incoming downward speed instead of resetting it', () => {
-  const f = run({ scene: 'floor', rule: 'A', gravity: 0 }).flatMap((f) => f.events);
-  assert.ok(f.length > 0);
-  close(f[0].after[1], -125);
-  for (const e of f) {
-    close(e.before[0], e.after[0]);
-    close(e.before[1], e.after[1]);
+test('A redirects a falling square along the exit at its incoming speed', () => {
+  for (const angle of [0, 35, 90]) {
+    const frames = run({ scene: 'floor', angle, rule: 'A', gravity: 0 });
+    const theta = (angle * Math.PI) / 180;
+    assert.equal(frames.at(-1).fraction, 1);
+    for (const e of frames.flatMap((f) => f.events)) {
+      close(e.before[0], 0);
+      close(e.before[1], -125);
+      close(e.after[0], 125 * Math.cos(theta));
+      close(e.after[1], 125 * Math.sin(theta));
+    }
+  }
+});
+test('A keeps the speed gained under gravity up to the instant of crossing', () => {
+  const frames = run({ scene: 'floor', rule: 'A', angle: 90, speed: 20, gravity: 100 });
+  const first = frames.find((f) => f.events.length).events[0];
+  const speed = 20 + 0.1 * first.time;
+  close(first.before[1], -speed);
+  close(first.after[0], 0);
+  close(first.after[1], speed);
+});
+test('An 11 mph square catching a 9 mph entrance exits at 11, 2 or 0 mph', () => {
+  const mph = 0.44704;
+  const p = {
+    ...defaults,
+    scene: 'chase',
+    angle: 45,
+    chaseSpeed: 11,
+    gateSpeed: 9,
+    slide: 0,
+    resolution: 12,
+  };
+  for (const [rule, expected] of [
+    ['A', 11],
+    ['B', 2],
+    ['C', 0],
+  ]) {
+    const sim = simulation({ ...p, rule });
+    let frame;
+    while ((frame = sim.sample()) && !frame.events.length) assert.equal(frame.crossingSpeed, null);
+    assert.ok(frame, 'No crossing in case ' + rule);
+    // Measure at transfer, before bonds and gravity affect the emerging object.
+    const first = frame.events[0];
+    close(first.time, (p.gap + p.size / (2 * p.resolution)) / (2 * mph));
+    close(first.before[0] / mph, 11);
+    close(first.before[1], 0);
+    close(first.normalIn / mph, 2);
+    close(first.after[0] / mph, expected * Math.SQRT1_2);
+    close(first.after[1] / mph, expected * Math.SQRT1_2);
+    assert.equal(typeof frame.crossingSpeed, 'number');
+    close(frame.crossingSpeed / mph, expected);
+    assert.equal(sim.sample().crossingSpeed, frame.crossingSpeed);
+  }
+});
+test('A square cannot catch an entrance moving as fast or faster', () => {
+  for (const gateSpeed of [11, 12]) {
+    const frames = run({
+      scene: 'chase',
+      rule: 'B',
+      chaseSpeed: 11,
+      gateSpeed,
+      resolution: 12,
+      gravity: 0,
+      fit: false,
+      duration: 25,
+    });
+    const last = frames.at(-1);
+    assert.equal(last.total, 0);
+    assert.equal(last.crossingSpeed, null);
+    close(last.data[1] - frames[0].data[1], (11 - gateSpeed) * 0.44704 * last.t, 1e-5);
   }
 });
 test('Can hits the plate and deforms. Sensor rings after a stop.', () => {
@@ -100,11 +179,11 @@ test('The Moon air stream lifts grains without a press', () => {
   assert.ok(run(settings).at(-1).total > 0);
   assert.equal(run({ ...settings, speed: 1, fit: false, duration: 1 }).at(-1).total, 0);
 });
-test('5 objects × 4 scenarios × 3 rules: finite motion and no double crossing', () => {
+test('All objects, scenarios and rules have finite motion and no double crossing', () => {
   for (const object of Object.keys(bodies))
     for (const scene of Object.keys(setups))
       for (const rule of Object.keys(rules)) {
-        const frames = run({ object, scene, rule, slide: 15 });
+        const frames = run({ object, scene, rule, slide: 15, ...fastChase });
         const seen = new Set();
         for (const f of frames) {
           assert.ok(f.data.every(Number.isFinite));
@@ -170,6 +249,7 @@ test('All 233 nodes cross independently, including both springs and the proof ma
     for (const rule of Object.keys(rules)) {
       const p = {
         ...defaults,
+        ...fastChase,
         object: 'sensor',
         scene,
         rule,
@@ -186,10 +266,12 @@ test('All 233 nodes cross independently, including both springs and the proof ma
         if (f.fraction > 0 && f.fraction < 1) partial++;
         prev = f.fraction;
       }
-      assert.ok(partial >= 15);
-      assert.equal(prev, 1);
+      assert.ok(partial >= 15, [scene, rule].join(' '));
+      assert.equal(prev, 1, [scene, rule].join(' '));
       const events = frames.flatMap((f) => f.events);
       assert.equal(events.length, spec.n);
+      const first = events.reduce((a, b) => (b.time < a.time ? b : a));
+      close(frames.at(-1).crossingSpeed, Math.hypot(...first.after));
       const times = new Map(events.map((e) => [e.i, e.time]));
       assert.equal(times.size, spec.n);
       for (let j = 0; j < p.cells; j++) {

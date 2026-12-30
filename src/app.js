@@ -12,8 +12,17 @@ import { renderStitched } from './stitched.js';
 import { experimentHash, metricOptions, publicExperimentURL, readExperiment } from './share.js';
 import { meterPanel } from './meters.js';
 import { sandLayout } from './sand.js';
-import { bodies, setups, rules, defaults, validate, controls, sandShapes } from './settings.js';
-import { geometry, plan } from './geometry.js';
+import {
+  bodies,
+  setups,
+  rules,
+  defaults,
+  validate,
+  controls,
+  sandShapes,
+  chaseGrid,
+} from './settings.js';
+import { geometry, plan, MPH } from './geometry.js';
 import { renderScene } from './drawing.js';
 import { traces, numberValue, measure, explain, chart, cellDetail } from './insight.js';
 
@@ -46,6 +55,7 @@ const icons = {
   press: 'M9 2h6v6H9zM4 9h16M8 13h8v6H8zM3 21h18',
   floor: 'M3 20h18M5 3v12m-3-3 3 3 3-3M12 8l4 4 5-5-4-4z',
   plate: 'M3 4v16M20 4v16M6 12h10m-4-4 4 4-4 4',
+  chase: 'M2 9h6v6H2zM10 12h6m-3-3 3 3-3 3M19 4v16m2-12v8',
   moon: 'M20.7 14A9 9 0 0 1 10 3a9 9 0 1 0 10.7 11zM17 3v6m-3-3h6',
 };
 function icon(id, size = 17) {
@@ -73,6 +83,9 @@ let runs = {},
   graphFrame = () => 0,
   cursor = 0;
 let playbackRate = '1';
+// Keep the longer chase experiment's grid independent of the faster scenarios.
+let regularGrid = defaults.resolution,
+  pursuitGrid = chaseGrid;
 const homeHash = experimentHash({ settings: defaults, comparing: true });
 let playing = true,
   phase = 0,
@@ -170,6 +183,8 @@ function openLink() {
     message('Invalid experiment link. Showing defaults.');
   }
   settings = view.settings;
+  regularGrid = defaults.resolution;
+  pursuitGrid = chaseGrid;
   comparing = view.comparing;
   cell = view.cell;
   meters.peak = view.peak;
@@ -370,8 +385,17 @@ function choose(key, value) {
     return;
   }
   if (settings[key] === value) return;
+  if (key === 'scene') {
+    if (value === 'chase') {
+      regularGrid = settings.resolution;
+      settings.resolution = pursuitGrid;
+    } else if (settings.scene === 'chase') {
+      pursuitGrid = settings.resolution;
+      settings.resolution = regularGrid;
+    }
+    settings.angle = { press: 45, floor: 35, plate: 0, moon: 90, chase: 45 }[value];
+  }
   settings[key] = value;
-  if (key === 'scene') settings.angle = { press: 45, floor: 35, plate: 0, moon: 90 }[value];
   recalculate(playing, settings.syncTime ? timing.timeAt(cursor) : 0);
 }
 function choices(parent, key, options) {
@@ -489,8 +513,18 @@ function sync() {
     numberValue(axes.blueY) +
     ') m/s (right, up)';
   $('blueVelocity').textContent = numberValue(axes.relativeSpeed) + ' m/s';
+  const chase = settings.scene === 'chase';
   if (comparing) {
-    $('ruleNote').textContent = 'Same time and scale. Select a case for details.';
+    $('ruleNote').textContent = chase
+      ? settings.chaseSpeed > settings.gateSpeed
+        ? settings.chaseSpeed +
+          ' − ' +
+          settings.gateSpeed +
+          ' = ' +
+          numberValue(settings.chaseSpeed - settings.gateSpeed) +
+          ' mph closing speed. Gravity acts after crossing.'
+        : 'No crossing. The object must be faster than the entrance.'
+      : 'Same time and scale. Select a case for details.';
   } else {
     const rule = rules[settings.rule];
     const label = document.createElement('strong');
@@ -505,10 +539,13 @@ function sync() {
   );
   $('track').hidden = comparing || settings.object === 'sensor';
   $('basic').replaceChildren();
-  for (const key of ['speed', 'angle', 'slide', 'opening', 'loop'])
+  const speeds = chase ? ['chaseSpeed', 'gateSpeed'] : ['speed'];
+  for (const key of [...speeds, 'angle', 'slide', 'opening', 'loop'])
     numericField(key, $('basic'), true);
   updateRates();
-  const speedName = { moon: 'Air speed', floor: 'Launch speed' }[settings.scene] || 'Press speed';
+  const speedName =
+    { moon: 'Air speed', floor: 'Launch speed', chase: 'Object speed' }[settings.scene] ||
+    'Press speed';
   $('basic').querySelector('label').textContent = speedName;
   document.querySelector('[for=basic-opening]').textContent =
     'Opening · ' + +(axes.half * 2).toFixed(1) + ' mm';
@@ -653,7 +690,8 @@ function render() {
     total = f.data.length / 4;
   const metric = $('metric').value;
   graphFrame = chart($('graph'), runs, activeIds(), metric, i, end(), timing, cell);
-  const moon = settings.scene === 'moon';
+  const moon = settings.scene === 'moon',
+    chase = settings.scene === 'chase';
   if (moon && !comparing) {
     $('earthView').textContent = f.fraction ? numberValue(f.speed) + ' m/s' : '—';
     $('moonView').textContent = f.fraction ? numberValue(f.localSpeed) + ' m/s' : '—';
@@ -681,9 +719,17 @@ function render() {
     $('analysisTitle').textContent =
       (comparing ? 'Comparison' : 'Measurements') + ' / Sensor ' + (cell + 1);
   if (comparing) {
-    $('why').textContent = sensor
+    let why = sensor
       ? 'Select a sensor to compare axial loads.'
       : 'Each rule applies at crossing. Forces can change motion afterward.';
+    if (chase) {
+      const results = allRules.map((id) => {
+        const v = runs[id].frames[i].crossingSpeed;
+        return id + ' ' + (v == null ? '—' : numberValue(v / MPH) + ' mph');
+      });
+      why = 'First particle out  ·  ' + results.join('  ·  ');
+    }
+    if ($('why').textContent !== why) $('why').textContent = why;
     for (const id of allRules)
       stat(
         id + ' · ' + rules[id].name,
@@ -699,7 +745,8 @@ function render() {
       stat('Axial load', f.readings[cell] / 9.80665, 'g');
     } else {
       stat('Transferred', f.total, '/ ' + total.toLocaleString('en-US'));
-      stat(moon ? 'Speed vs. blue' : 'Group speed', moon ? f.relativeSpeed : f.speed, 'm/s');
+      if (chase) stat('Group speed', f.speed / MPH, 'mph');
+      else stat(moon ? 'Speed vs. blue' : 'Group speed', moon ? f.relativeSpeed : f.speed, 'm/s');
       if (settings.object === 'sand') stat('Spread', f.width, 'mm');
       else if (settings.object === 'can') stat('Shortening', f.shortening, '%');
       else stat('Peak strain', f.peak * 100, '%');
@@ -711,7 +758,7 @@ function render() {
   pressed($('track'), selected !== null);
   if (!$('probe').hidden) {
     const event = run.events[selected];
-    const vec = (pair) => '(' + pair.map(numberValue).join(', ') + ')';
+    const vec = (pair) => '(' + pair.map((v) => numberValue(chase ? v / MPH : v)).join(', ') + ')';
     const summary =
       event && f.t + 1e-7 >= event.time
         ? 'At ' +
@@ -720,7 +767,7 @@ function render() {
           vec(event.before) +
           ' → ' +
           vec(event.after) +
-          ' m/s (right, up).'
+          (chase ? ' mph (right, up).' : ' m/s (right, up).')
         : 'Awaiting crossing.';
     const a = geometry(settings);
     const local =
@@ -920,6 +967,7 @@ window.addEventListener('keydown', (event) => {
 });
 $('reset').onclick = () => {
   settings = { ...defaults };
+  pursuitGrid = chaseGrid;
   meters.peak = false;
   cell = 0;
   comparing = true;
@@ -1092,7 +1140,8 @@ function openSettings() {
     'Opening and alignment',
     ['opening', 'offset'],
     true,
-    'Percent of object size. Positive offsets move right.',
+    'Percent of object size. Positive offsets move ' +
+      (settings.scene === 'chase' ? 'up.' : 'right.'),
   );
   if (sand)
     group(
@@ -1295,6 +1344,8 @@ $('upload').onchange = async (e) => {
     )
       throw Error('Choose a simulator settings file.');
     settings = validate({
+      chaseSpeed: defaults.chaseSpeed,
+      gateSpeed: defaults.gateSpeed,
       syncTime: true,
       stitched: false,
       anchor: defaults.anchor,

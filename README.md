@@ -17,13 +17,21 @@ Does a moving portal launch a stationary object? Test three velocity rules in a 
 
 | Rule | At the instant of crossing |
 | --- | --- |
-| **A · Platform** | Keep the velocity vector in the original room. A falling particle keeps falling at the instant of transfer. |
+| **A · Platform** | Keep the speed measured from the original platform. The exit redirects the motion. |
 | **B · Object** | Carry the relative velocity field through the portal rotation. In the object's rotated frame, the velocity differences between its parts are preserved. |
 | **C · Blue exit** | Start at rest relative to the exit. If the blue opening moves, the particle moves with it. |
 
-These rules apply at transfer. Bonds, collisions, gravity and air can change velocity afterward. The press and crush plate have a solid backing across the exit. The horizontal Moon exit sits flush with the ground. The floor launch has an open exit, so a falling particle can travel behind it in A. **Exit support** counts unique particles deflected by the backing. Each comparison panel shows the incoming and outgoing material. The three exit cameras share a scale and origin at each instant. Use the plot menu to inspect transfer, contact, speed or deformation.
+These rules apply at transfer. Bonds, collisions, gravity and air can change velocity afterward. The press, chase and crush plate have a solid backing across the exit. The horizontal Moon exit sits flush with the ground. The floor launch has an open exit. In A, a particle falling straight in leaves perpendicular to the exit at its incoming speed. **Exit support** counts unique particles deflected by the backing. Each comparison panel shows the incoming and outgoing material. The three exit cameras share a scale and origin at each instant. Use the plot menu to inspect transfer, contact, speed or deformation.
 
-![Synchronized comparison of the three portal rules](docs/comparison.png)
+## Portal chase
+
+[Run the 11 mph vs. 9 mph test](https://deseret-engineer.github.io/portal-mechanics-lab/#v=1&scene=chase&compare=1&loop=4.8) or choose **Portal chase**. The square travels along a horizontal guide at 11 mph. The entrance moves away at 9 mph. With a stationary 45° exit, the first particle leaves at **11 mph in A**, **2 mph in B** and **0 mph in C**. A uses the speed measured from the platform. B uses the 2 mph closing speed. C matches the stationary exit.
+
+**First out** records the speed at the instant the first particle crosses. **Now** shows the current speed of the group that has emerged. Gravity acts beyond the guide. Bonds and contact can speed up, slow down or stall the rest of the square. If the entrance moves as fast as the square or faster, the square cannot catch it.
+
+The longer chase uses its own grid, initially 20 × 20. Change it under **More settings**. Both speeds and the active grid travel with a shared link.
+
+![First particle speeds for the 11 mph square and the 9 mph entrance](docs/comparison.png)
 
 ## Export and share
 

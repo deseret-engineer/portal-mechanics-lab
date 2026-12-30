@@ -141,11 +141,12 @@ export function brush(c) {
     line(-half * 0.99, -t * 0.15, half * 0.99, -t * 0.15, '#ffffffbc', Math.min(1, t * 0.28));
     c.restore();
   }
-  function grid(rect, spacing) {
+  function grid(rect, spacing, pan = 0) {
     const { x, y, w, h } = rect;
     box(x - 1, y - 1, w + 2, h + 2, dark ? '#11171e' : '#f7f9fb');
     c.fillStyle = dark ? '#708daa24' : '#809ab322';
-    for (let i = x + ((w / 2) % spacing); i < x + w; i += spacing) c.fillRect(i - 0.35, y, 0.7, h);
+    const first = (((w / 2 - pan) % spacing) + spacing) % spacing;
+    for (let i = x + first; i < x + w; i += spacing) c.fillRect(i - 0.35, y, 0.7, h);
     for (let j = y + ((h / 2) % spacing); j < y + h; j += spacing) c.fillRect(x, j - 0.35, w, 0.7);
   }
   function scaleMark(pxPerMm, x, y, dark) {
@@ -169,13 +170,13 @@ export function stick(b, p, f, right, project, k, hits, focus, compare) {
   const { c } = b,
     spec = sensorSpec(p),
     { rail, pitch, count } = spec;
+  // The stick is drawn in (normal, tangent) order. Derive both directions
+  // from the active camera, including a moving, horizontal entrance.
   const [ox, oy] = project(0, 0, f.t);
-  const folded = right === false && p.scene === 'floor';
-  const a = right ? (-p.angle * Math.PI) / 180 : folded ? Math.PI / 2 : -Math.PI / 2;
+  const [nx, ny] = project(0, 1, f.t);
+  const [tx, ty] = project(1, 0, f.t);
   c.save();
-  c.translate(ox, oy);
-  c.rotate(a);
-  c.scale(k, k * (folded ? -1 : 1));
+  c.transform(nx - ox, ny - oy, tx - ox, ty - oy, ox, oy);
   const data = f.data;
   const node = (i) => ({
     x: data[4 * i + 1],

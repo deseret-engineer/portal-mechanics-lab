@@ -16,8 +16,12 @@ function execute(options, inspect) {
       ids.add(e.i);
       assert.ok(Math.abs(e.at) <= (p.size * p.opening) / 200 + 1e-6);
       if (p.rule === 'A') {
-        assert.ok(Math.abs(e.after[0] - e.before[0]) < 1e-7);
-        assert.ok(Math.abs(e.after[1] - e.before[1]) < 1e-7);
+        assert.ok(Math.abs(Math.hypot(...e.after) - Math.hypot(...e.before)) < 1e-7);
+        if (p.scene === 'moon' && p.angle === 90) {
+          // These openings are aligned, so even the direction in the Earth frame is unchanged.
+          assert.ok(Math.abs(e.after[0] - e.before[0]) < 1e-7);
+          assert.ok(Math.abs(e.after[1] - e.before[1]) < 1e-7);
+        }
       }
     }
     if (inspect) inspect(f, p);
@@ -66,7 +70,7 @@ test('Moving press A has real exit contact without leaking grains through the ba
   }
   const floor = execute({ object: 'sand', scene: 'floor', resolution: 24 });
   assert.equal(floor.faceHits, 0);
-  assert.ok(floor.normal < 0, 'the unbacked floor-launch exit is unchanged');
+  assert.ok(floor.normal > 0, 'falling grains should emerge in front of the open exit');
 });
 
 test('Moon air loads the housing before transfer and the complete stick clears independently', () => {

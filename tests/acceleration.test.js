@@ -9,6 +9,7 @@ test('accelerated and scalar integration agree through crossings, contact and de
     { scene: 'moon', angle: 90 },
     { scene: 'moon', rule: 'B', slide: 22, opening: 95 },
     { object: 'tube', scene: 'floor', angle: 35 },
+    { scene: 'chase', chaseSpeed: 180, gateSpeed: 90, angle: 45, rule: 'A', slide: 3 },
     { object: 'tube', scene: 'press', rule: 'A', offset: 38, opening: 75 },
     { scene: 'plate', angle: 0, rule: 'C', stop: 70 },
     { object: 'sand', scene: 'plate', rule: 'B', sandShape: 'ring', grainsAcross: 33 },

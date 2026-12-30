@@ -1,6 +1,7 @@
 import { sensorSpec } from './sensor.js';
 import { brush } from './art.js';
 import { surface } from './drawing.js';
+import { MPH } from './geometry.js';
 
 export const traces = {
   rimHits: ['Barrier contacts', 'particles', 'Unique particles that touched a rim or the floor.'],
@@ -11,6 +12,11 @@ export const traces = {
   ],
   pairs: ['Self-contact', 'pairs', 'Nearby nonbonded pairs in contact at the last step.'],
   speed: ['Group speed in the room', 'm/s', 'Exit group speed in the platform frame.'],
+  mph: [
+    'Live group speed',
+    'mph',
+    'Speed of the material already through, seen from the platform.',
+  ],
   localSpeed: [
     'Speed from Moon',
     'm/s',
@@ -49,6 +55,7 @@ export function numberValue(x) {
   return oneDecimal.format(x);
 }
 export function measure(f, key, cell = 0) {
+  if (key === 'mph') return f.speed / MPH;
   if (key === 'reading') return f.readings[cell] / 9.80665;
   if (key === 'offset') return f.offsets[cell];
   if (key === 'progress') return f.fraction * 100;
@@ -57,6 +64,8 @@ export function measure(f, key, cell = 0) {
 }
 export function explain(p, f, last, cell = 0) {
   const full = f.total === f.data.length / 4;
+  if (p.scene === 'chase' && !f.total && p.gateSpeed >= p.chaseSpeed)
+    return 'The object never catches the entrance. Increase its speed or slow the entrance.';
   if (last && !full)
     return f.rimHits
       ? 'Some particles missed the opening. Widen it or reduce the offset.'
@@ -88,13 +97,21 @@ export function explain(p, f, last, cell = 0) {
       : f.total
         ? 'The exit jet is off. Lunar gravity acts after transfer.'
         : 'Air flows toward the opening on Earth.';
+  if (p.scene === 'chase') {
+    if (!f.total) return 'The gap closes at ' + numberValue(p.chaseSpeed - p.gateSpeed) + ' mph.';
+    return (
+      'First out at ' +
+      numberValue(f.crossingSpeed / MPH) +
+      ' mph. Gravity and contact can change the speed afterward.'
+    );
+  }
   if (!f.total)
     return p.scene === 'floor'
       ? 'Gravity adds to the downward launch speed.'
       : 'The entrance descends at ' + p.speed + ' m/s.';
   if (p.rule === 'A')
     return p.scene === 'floor'
-      ? 'Downward velocity can carry material behind the exit.'
+      ? 'The exit redirects the fall without changing the speed at crossing.'
       : 'The press adds no velocity at crossing. Contact can still accelerate the object.';
   if (p.rule === 'C')
     return 'Each particle matches blue at transfer. Forces can move it afterward.';

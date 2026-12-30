@@ -1,4 +1,4 @@
-import { geometry, jetWidth, jetSpeed } from './geometry.js';
+import { geometry, jetWidth, jetSpeed, MPH } from './geometry.js';
 import { rules } from './settings.js';
 
 import { layout, envelope } from './camera.js';
@@ -29,6 +29,70 @@ export function surface(canvas, size) {
   return { ctx, w, h };
 }
 
+function chaseEntry(b, view, p, x, y, half, rim, thick) {
+  const { c, box, ramp, rail, line, arrow, text } = b;
+  const { sourceBox: rect, stacked, rows } = view;
+  const shaft = Math.max(3, Math.min(17, half * 0.14));
+  const cap = 0.87 * rect.w;
+  box(
+    x,
+    y - shaft,
+    rect.w - x,
+    shaft * 2,
+    ramp(0, y - shaft, 0, y + shaft, '#56697e', '#c0cfde', '#fcfeff', '#8299b2', '#536577'),
+    0,
+    '#24394d',
+  );
+  box(
+    cap,
+    y - shaft * 2,
+    rect.w - cap + 3,
+    shaft * 4,
+    ramp(0, y - shaft * 2, 0, y + shaft * 2, '#8f2f24', '#db533f', '#c53b28', '#8a2923'),
+    3,
+    '#74281a',
+  );
+  line(cap + 2, y - shaft * 1.15, rect.w, y - shaft * 1.15, '#ffab81a6', 1.4);
+  box(cap - 2, y - shaft * 1.4, 4, shaft * 2.8, '#394b60', 1);
+  c.translate(x, y);
+  c.rotate(-Math.PI / 2);
+  rail(half, thick, rim, p.orange);
+  c.restore();
+  return () => {
+    b.clip(rect);
+    c.save();
+    c.translate(x, y);
+    c.rotate(-Math.PI / 2);
+    rail(half, thick, rim, p.orange, true);
+    c.restore();
+    const top = rect.y + (rows || stacked ? 0 : 32);
+    const ink = isNight() ? '#d9e3ee' : '#344e69';
+    const wide = rect.w >= 206;
+    const maxSpeed = Math.max(0.01, p.chaseSpeed, p.gateSpeed);
+    const length = Math.min(64, rect.w * 0.28);
+    for (const gate of [false, true]) {
+      const cx = rect.w * (gate ? 0.75 : 0.25);
+      const speed = gate ? p.gateSpeed : p.chaseSpeed;
+      const label = (wide ? (gate ? 'Gate ' : 'Start ') : '') + speed + ' mph';
+      text(
+        label,
+        cx,
+        top + (p.arrows ? 10 : 15),
+        wide ? 11 : 10,
+        ink,
+        620,
+        'center',
+        rect.w * 0.46,
+      );
+      if (p.arrows && speed) {
+        const dx = (length * speed) / maxSpeed;
+        arrow(cx - dx / 2, top + 22, dx, 0, gate ? p.orange : ink);
+      }
+    }
+    c.restore();
+  };
+}
+
 function paintEntry(b, view, p, t, finished) {
   const { c, box, ramp, rail, poly, bolt, line, grid, arrow, text } = b;
   const { sourceBox: rect, source, k, baseline, compact, rows, stacked } = view;
@@ -40,8 +104,9 @@ function paintEntry(b, view, p, t, finished) {
   const floor = p.scene === 'floor',
     moon = p.scene === 'moon';
   b.clip(rect);
-  if (p.grid) grid(rect, compact ? 18 : 24);
+  if (p.grid) grid(rect, compact ? 18 : 24, view.pan);
   else box(rect.x - 1, rect.y - 1, rect.w + 2, rect.h + 2, isNight() ? '#11171e' : '#f7f9fb');
+  if (p.scene === 'chase') return chaseEntry(b, view, p, x, y, half, rim, thick);
   const plinth = (py, half = Math.max(geometry(p).half * k, L * 0.58)) => {
     const H = rect.y + rect.h - py;
     if (H <= 0) return;
@@ -807,10 +872,17 @@ export function renderScene(canvas, p, runs, index, compare, selection, size) {
   const { panelW: W, panelH: H, sourceBox: S, exitBox: E, rows, stacked, compact } = view;
   const colors = palette(p),
     hits = compare ? null : hitList(frames[0].data.length / 4),
+    chase = p.scene === 'chase',
     moon = p.scene === 'moon';
   const ink = isNight() ? '#d9e3ee' : '#1e354f';
   const pad = compact ? 10 : 17;
-  const speed = (f) => (moon ? f.localSpeed : f.speed);
+  const mph = (v) => +(v / MPH).toFixed(1) + ' mph';
+  const speed = (f) => (chase ? mph(f.speed) : (moon ? f.localSpeed : f.speed).toFixed(1) + ' m/s');
+  const firstOut = (f) => {
+    if (f.crossingSpeed != null) return 'First out ' + mph(f.crossingSpeed);
+    if (p.chaseSpeed === p.gateSpeed) return 'Same speed';
+    return p.chaseSpeed < p.gateSpeed ? 'Moving apart' : 'Approaching';
+  };
   function tag(x, label, color, dark) {
     dot(x + 4, 20, 4, color);
     text(label, x + 15, 20, compact ? 10 : 12, dark ? '#eef6ff' : ink, 670);
@@ -826,13 +898,14 @@ export function renderScene(canvas, p, runs, index, compare, selection, size) {
     pathHistory(b, view, p, runs[id], index);
     if (f.fraction < 1) material(b, view, p, f, false, colors, hits, selection);
     if (f.fraction > 0) material(b, view, p, f, true, colors, hits, selection);
-    if (p.arrows && p.object !== 'sensor' && f.fraction && f.localSpeed > 1) {
+    if (p.arrows && p.object !== 'sensor' && f.fraction && f.localSpeed > (chase ? 0.025 : 1)) {
       const center = envelope(p, f).center,
         [cx, cy] = view.project(...center);
       const ax = geometry(p);
       const dx = (f.tangent * ax.sin + f.normal * ax.cos) / f.localSpeed;
       const dy = (f.tangent * ax.cos - f.normal * ax.sin) / f.localSpeed;
-      const len = Math.min(compact ? 28 : 43, Math.max(14, (35 * f.localSpeed) / p.speed));
+      const reference = chase ? Math.max(0.01, p.chaseSpeed * MPH) : p.speed;
+      const len = Math.min(compact ? 28 : 43, Math.max(14, (35 * f.localSpeed) / reference));
       b.clip(view.exitBox);
       c.save();
       c.translate(cx, cy);
@@ -867,16 +940,18 @@ export function renderScene(canvas, p, runs, index, compare, selection, size) {
           : Math.max(1, Math.min(99, Math.round(f.fraction * 100))) + '%';
     if (compare) {
       drawRule(b, id, 9, S.y / 2, W - 18);
+      if (chase && f.fraction) text('Now ' + speed(f), E.x + 10, E.y + 13, 11, ink, 620);
       const y = H - (rows ? 13 : 18);
       text(status + ' through', 12, y, 11, isNight() ? '#adbfce' : '#516884', 550);
       text(
-        f.fraction > 0 ? speed(f).toFixed(1) + ' m/s' : 'Approaching',
+        chase ? firstOut(f) : f.fraction > 0 ? speed(f) : 'Approaching',
         W - 12,
         y,
-        rows ? 12 : 14,
+        rows || (chase && W < 260) ? 12 : 14,
         ink,
         680,
         'right',
+        W - 103,
       );
       if (stacked) line(W - 0.5, 0, W - 0.5, H, isNight() ? '#344354' : '#ccd8e5');
       if (rows) line(0, H - 1, W, H - 1, isNight() ? '#344354' : '#ccd8e5');
@@ -891,8 +966,13 @@ export function renderScene(canvas, p, runs, index, compare, selection, size) {
         p.blue,
         moon,
       );
-      if (!compact && f.fraction > 0)
-        text(speed(f).toFixed(1) + ' m/s', W - 18, 20, 13, moon ? '#d2edff' : ink, 670, 'right');
+      if (chase) {
+        const x = compact ? E.x + pad : W - pad;
+        const align = compact ? 'left' : 'right';
+        text(firstOut(f), x, compact ? 36 : 20, compact ? 11 : 13, ink, 650, align);
+        if (f.fraction) text('Now ' + speed(f), x, compact ? 51 : 38, 11, ink, 550, align);
+      } else if (!compact && f.fraction > 0)
+        text(speed(f), W - 18, 20, 13, moon ? '#d2edff' : ink, 670, 'right');
       const info =
         p.object === 'sensor'
           ? p.cells + ' sensors'

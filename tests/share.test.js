@@ -124,3 +124,15 @@ test('links keep absolute speeds distinct from legacy loop factors', () => {
   assert.throws(() => read('#v=1&rate=-1x'));
   assert.throws(() => read('#v=1&rate=1e500x'));
 });
+
+test('Portal chase links round-trip both speeds and the independent grid', () => {
+  const initial = read('#v=1&scene=chase&compare=1');
+  assert.equal(initial.settings.resolution, 20);
+  assert.equal(initial.metric, 'mph');
+  assert.deepEqual(read(experimentHash(initial)), initial);
+  for (const resolution of [20, 80]) {
+    const state = read('#v=1&scene=chase&chaseSpeed=23.5&gateSpeed=11&resolution=' + resolution);
+    assert.deepEqual(read(experimentHash(state)), state);
+  }
+  assert.throws(() => read('#v=1&scene=chase&gateSpeed=-5'));
+});

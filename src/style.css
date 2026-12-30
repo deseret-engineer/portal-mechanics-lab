@@ -353,6 +353,9 @@ h2 {
   margin: 0;
   gap: 8px;
 }
+#scenarios [data-id='chase'] {
+  grid-column: 1 / -1;
+}
 .choices button {
   border-color: #dbe3ee;
   color: #394d66;

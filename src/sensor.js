@@ -80,7 +80,7 @@ export function accelerometer(p, axes, timing) {
   }
   // A flat link table keeps the substep loop allocation-free.
   const bonds = Float64Array.from(links.flat());
-  v.fill(moon ? 0 : p.speed);
+  v.fill(moon ? 0 : axes.approachSpeed);
   for (let i = 0; i < n; i++) x[i] += axes.offset;
   const gate = aperture(p, axes, x, z, u, v, passed);
   const wind = airField(p, axes);
@@ -201,7 +201,24 @@ export function accelerometer(p, axes, timing) {
       }
     }
   }
-  const advance = scheduler(timing, n, step, (t, dt) => total === n && coast(t, dt));
+  // On the horizontal guide every unloaded spring and housing node has
+  // identical velocity. Translate exactly until the nose can touch a rim.
+  const guided = p.scene === 'chase' && p.fast;
+  const clearance = p.gap - h * 0.5 - axes.rim * 0.12;
+  const freeUntil =
+    !guided || clearance <= 0
+      ? 0
+      : axes.approachSpeed <= 0
+        ? Infinity
+        : clearance / axes.approachSpeed;
+  const advance = scheduler(timing, n, step, (t, dt) => {
+    if (t < freeUntil) {
+      const span = Math.min(dt, freeUntil - t);
+      for (let i = 0; i < n; i++) z[i] += axes.approachSpeed * span;
+      return span;
+    }
+    return total === n && coast(t, dt);
+  });
   function sample() {
     if (frame >= frames) return null;
     const events = [];
@@ -249,6 +266,7 @@ export function accelerometer(p, axes, timing) {
       relativeSpeed: Math.hypot(along, normal),
       localSpeed: Math.hypot(tangent, normal),
       speed: total ? Math.hypot(...axes.outgoing(along, normal)) : 0,
+      crossingSpeed: gate.crossingSpeed,
       width: pitch,
       clipped: limited.some(Boolean),
       limited: limited.slice(),

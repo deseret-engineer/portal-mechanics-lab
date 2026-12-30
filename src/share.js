@@ -1,4 +1,4 @@
-import { defaults, validate } from './settings.js';
+import { defaults, validate, chaseGrid } from './settings.js';
 import { validRate } from './playback.js';
 
 // Existing v1 links with no loop parameter always meant 4.6 seconds.
@@ -16,6 +16,7 @@ export function metricOptions(settings) {
   if (!sensor && settings.object !== 'sand') available.push('strain');
   available.push('relativeSpeed', 'rimHits', 'faceHits', 'pairs');
   if (settings.scene === 'moon') available.splice(sensor ? 2 : 0, 0, 'localSpeed');
+  if (settings.scene === 'chase') available.splice(sensor ? 2 : 0, 0, 'mph');
   return available;
 }
 
@@ -27,6 +28,7 @@ export function experimentHash({ settings, comparing, rate, cell, peak, metric, 
     const value = settings[key];
     if (
       value !== base ||
+      (key === 'resolution' && settings.scene === 'chase') ||
       (key === 'canWave' && settings.object === 'can' && settings.stiffness !== defaults.stiffness)
     )
       params.set(key, typeof base === 'boolean' ? +value : value);
@@ -72,6 +74,7 @@ export function readExperiment(hash) {
   // Links from the original shell shared wave speed with solid objects.
   if (changes.object === 'can' && !seen.has('canWave') && seen.has('stiffness'))
     changes.canWave = changes.stiffness;
+  if (changes.scene === 'chase' && !seen.has('resolution')) changes.resolution = chaseGrid;
   const settings = validate(changes);
   const rate = params.get('rate') ?? '1';
   const available = metricOptions(settings);

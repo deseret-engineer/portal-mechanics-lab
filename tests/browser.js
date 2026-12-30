@@ -464,6 +464,31 @@ try {
   console.log(
     'Stitched anchors, sand shapes, deep links, paused reload and clipboard fallback passed',
   );
+  await click('reset');
+  await option('chase');
+  await settle();
+  await seek(55);
+  assert.equal(await control('chaseSpeed').inputValue(), '11');
+  assert.equal(await control('gateSpeed').inputValue(), '9');
+  assert.equal(await page.inputValue('#metric'), 'mph');
+  assert.match(await page.innerText('#why'), /A 11 mph.*B 2 mph.*C 0 mph/);
+  await page.waitForFunction(() => location.hash.includes('frame=55'));
+  await page.reload();
+  await settle();
+  assert.equal(await page.inputValue('#timeline'), '55');
+  assert.match(await page.innerText('#why'), /A 11 mph.*B 2 mph.*C 0 mph/);
+  await change('gateSpeed', 11);
+  await settle();
+  assert.match(await page.innerText('#ruleNote'), /No crossing/);
+  assert.ok(await page.isDisabled('#first'));
+  await option('floor');
+  await settle();
+  await click('advanced');
+  assert.equal(await page.inputValue('#edit-resolution'), String(defaults.resolution));
+  await page.keyboard.press('Escape');
+  console.log(
+    'Portal chase speeds, first crossing, share link, no catch and grid restoration passed',
+  );
   assert.deepEqual(errors, []);
   console.log('Playback, compare, tracker, presets, controls, saved run and layouts passed.');
 } finally {

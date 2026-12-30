@@ -58,7 +58,7 @@ export function simulation(p, accelerate = true) {
   let hit = false,
     total = 0,
     frame = 0;
-  v.fill(moon ? 0 : p.speed);
+  v.fill(moon ? 0 : axes.approachSpeed);
 
   // A bond between the two spaces must pass through the clear opening.
   // If the straight segment would pierce the post, take the shortest
@@ -262,12 +262,19 @@ export function simulation(p, accelerate = true) {
   // uniform right to the plane. Solve that first time of impact instead
   // of applying a whole step of acceleration before interpolating it.
   const clearApproach = x.every((X) => Math.abs(X) < clear);
-  const exactEntry = (moon || floorLaunch) && clearApproach;
-  // In B a uniform, unforced translation is unchanged across the seam.
+  const exactEntry = (moon || floorLaunch || p.scene === 'chase') && clearApproach;
+  // Uniform, unforced translation is unchanged in B, and in A when
+  // both portals are stationary and the object falls through the floor.
   // Solve every crossing in closed form only if no external force, plate,
   // rim or cohesive contact can disturb it. No velocity threshold.
   const uniform =
-    initialFlight && clearApproach && !moon && !impact && p.gravity === 0 && p.rule === 'B'
+    initialFlight &&
+    clearApproach &&
+    !moon &&
+    !impact &&
+    p.gravity === 0 &&
+    axes.approachSpeed > 0 &&
+    (p.rule === 'B' || (p.rule === 'A' && floorLaunch && !p.slide))
       ? z.slice()
       : null;
   const runway = exactEntry ? -front : -front - reach;
@@ -277,12 +284,12 @@ export function simulation(p, accelerate = true) {
     if (uniform) {
       const end = t + dt;
       for (let i = 0; i < n; i++) {
-        const arrival = -uniform[i] / p.speed;
+        const arrival = -uniform[i] / axes.approachSpeed;
         if (!transferred[i] && arrival <= end) {
           gate.enter(i, arrival, events);
           total++;
         }
-        z[i] = uniform[i] + p.speed * end;
+        z[i] = uniform[i] + axes.approachSpeed * end;
       }
       if (events.length > 1) events.sort((a, b) => a.time - b.time);
       return dt;
@@ -372,6 +379,7 @@ export function simulation(p, accelerate = true) {
       total,
       normal,
       speed,
+      crossingSpeed: gate.crossingSpeed,
       peak,
       width: maxX - minX + h,
       fraction: total / n,

@@ -112,7 +112,12 @@ export function gifEncoder(width, height, repeat, { table, lookup }) {
     byte(0);
   }
   const previous = new Uint8Array(width * height).fill(255);
-  const indices = new Uint8Array(width * height);
+  // Record changed offsets in raster order. The gaps encode transparency
+  // without a second pixel-by-pixel traversal of the delta rectangle.
+  const changes = new Uint32Array(width * height);
+  let changed = 0;
+  const transparent = new Uint16Array(4096);
+  transparent[1] = 255;
   // Prefix (12 bits) and next palette index (8 bits) address the LZW
   // dictionary directly. Erase only the entries inserted since CLEAR.
   const codes = new Uint16Array(1 << 20),
@@ -124,6 +129,7 @@ export function gifEncoder(width, height, repeat, { table, lookup }) {
       pending = 0,
       shift = 0,
       size = 0,
+      longest = 1,
       prefix = -1;
     function flush() {
       byte(size);
@@ -144,34 +150,65 @@ export function gifEncoder(width, height, repeat, { table, lookup }) {
       emit(256);
       for (let i = 258; i < next; i++) codes[keys[i]] = 0;
       next = 258;
+      longest = 1;
       bits = 9;
+    }
+    function append(index) {
+      if (prefix < 0) {
+        prefix = index;
+        return;
+      }
+      const key = (prefix << 8) | index;
+      const match = codes[key];
+      if (match) {
+        prefix = match;
+        return;
+      }
+      emit(prefix);
+      // The decoder creates each dictionary entry one code later.
+      if (next === 1 << bits && bits < 12) bits++;
+      if (next === 4096) clear();
+      else {
+        if (index === 255 && prefix === transparent[longest]) transparent[++longest] = next;
+        keys[next] = key;
+        codes[key] = next++;
+      }
+      prefix = index;
+    }
+    // A run of N transparent pixels can be extended only after the first
+    // N-1 are in the dictionary. Track the code for each length as we go.
+    function skip(count) {
+      while (count > 0) {
+        if (prefix === 255) {
+          const length = Math.min(count + 1, longest);
+          prefix = transparent[length];
+          count -= length - 1;
+          if (!count) break;
+        }
+        append(255);
+        count--;
+      }
     }
     byte(8);
     clear();
+    let j = 0,
+      gap = 0;
+    // The compressed rectangle omits row margins. Count only gaps inside
+    // it, joining the tail of each row to the start of the next.
     for (let row = y; row < y + h; row++) {
-      for (let i = row * width + x, end = i + w; i < end; i++) {
-        const index = indices[i];
-        if (prefix < 0) {
-          prefix = index;
-          continue;
-        }
-        const key = (prefix << 8) | index;
-        const match = codes[key];
-        if (match) {
-          prefix = match;
-          continue;
-        }
-        emit(prefix);
-        // The decoder creates each dictionary entry one code later.
-        if (next === 1 << bits && bits < 12) bits++;
-        if (next === 4096) clear();
-        else {
-          keys[next] = key;
-          codes[key] = next++;
-        }
-        prefix = index;
+      let cursor = row * width + x;
+      const end = cursor + w;
+      while (j < changed && changes[j] < end) {
+        const at = changes[j++];
+        gap += at - cursor;
+        if (gap) skip(gap);
+        gap = 0;
+        append(previous[at]);
+        cursor = at + 1;
       }
+      gap += end - cursor;
     }
+    if (gap) skip(gap);
     emit(prefix);
     if (next === 1 << bits && bits < 12) bits++;
     emit(257);
@@ -201,14 +238,13 @@ export function gifEncoder(width, height, repeat, { table, lookup }) {
       x1 = -1,
       y0 = height,
       y1 = -1;
+    changed = 0;
     for (let y = 0, i = 0; y < height; y++) {
       for (let x = 0; x < width; x++, i++) {
         const index = lookup[colorBin(rgba, i * 4)];
-        if (index === previous[i]) {
-          indices[i] = 255;
-          continue;
-        }
-        indices[i] = previous[i] = index;
+        if (index === previous[i]) continue;
+        changes[changed++] = i;
+        previous[i] = index;
         if (x < x0) x0 = x;
         if (x > x1) x1 = x;
         if (y < y0) y0 = y;
@@ -221,7 +257,7 @@ export function gifEncoder(width, height, repeat, { table, lookup }) {
     const pieces = Math.ceil(delay / 65535);
     image(x0, y0, x1 - x0 + 1, y1 - y0 + 1, Math.floor(delay / pieces));
     if (pieces > 1) {
-      indices[0] = 255;
+      changed = 0;
       for (let i = 1; i < pieces; i++)
         image(
           0,

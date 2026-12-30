@@ -413,6 +413,10 @@ h2 {
   appearance: textfield;
   padding: 0;
 }
+#basic-chaseSpeed,
+#basic-gateSpeed {
+  width: 10ch;
+}
 .value input::-webkit-inner-spin-button {
   appearance: none;
 }
@@ -1794,16 +1798,56 @@ input[type='range'] {
   color: var(--dim);
   font-weight: 500;
 }
+#gifActions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.complete #gifStatus {
+  flex: 1 1 220px;
+}
+#gifCopy,
 #gifSave {
-  padding: 9px 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border: 1px solid var(--line);
+  line-height: 1.35;
+  color: var(--ink);
+}
+#gifSave {
+  border-color: transparent;
   color: white;
-  background: var(--blue);
+  background: #1c61cb;
   border-radius: 5px;
   font-weight: 600;
   text-decoration: none;
 }
 #gifSave:hover {
   background: #1046bd;
+}
+#gifSave:focus-visible {
+  outline: 3px solid #739ffb;
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  .complete .gifFoot {
+    padding: 12px;
+    gap: 9px;
+  }
+  #gifActions {
+    width: 100%;
+  }
+  #gifCopy,
+  #gifSave {
+    padding-inline: 6px;
+    flex: 1;
+  }
+  #gifResult {
+    max-height: max(100px, calc(90dvh - 185px));
+  }
 }
 #gifPreview {
   display: block;

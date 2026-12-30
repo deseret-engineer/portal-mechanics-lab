@@ -240,11 +240,23 @@ try {
   assert.equal(await page.innerText('#blueVelocity'), '0 m/s');
   assert.equal(await page.innerText('#earthView'), await page.innerText('#moonView'));
   await click('editOrbit');
+  const jet = page.locator('#edit-jet');
+  const airSpeed = Number(await control('speed').inputValue());
+  assert.equal(await jet.inputValue(), String(airSpeed));
+  assert.equal(await jet.getAttribute('max'), String(2.5 * airSpeed));
+  assert.match(await jet.locator('..').innerText(), /m\/s/);
+  await jet.fill(String(airSpeed / 2));
   await page.locator('#edit-orbitalMotion').check();
   await page.locator('#edit-earthSpin').fill('0');
   await page.click('#editor button[type=submit]');
   await settle();
   assert.equal(await page.innerText('#blueVelocity'), '1,017.4 m/s');
+  await change('speed', 200);
+  await settle();
+  await click('editOrbit');
+  assert.equal(await jet.inputValue(), '100');
+  assert.equal(await jet.getAttribute('max'), '500');
+  await page.keyboard.press('Escape');
   console.log('Sensor split, nose/tail navigation, and Moon velocity controls passed');
   await option('C');
   await option('floor');
@@ -468,15 +480,42 @@ try {
   await option('chase');
   await settle();
   await seek(55);
-  assert.equal(await control('chaseSpeed').inputValue(), '11');
-  assert.equal(await control('gateSpeed').inputValue(), '9');
-  assert.equal(await page.inputValue('#metric'), 'mph');
-  assert.match(await page.innerText('#why'), /A 11 mph.*B 2 mph.*C 0 mph/);
+  assert.equal(await control('chaseSpeed').inputValue(), '4.91744');
+  assert.equal(await control('gateSpeed').inputValue(), '4.02336');
+  assert.equal(await page.inputValue('#metric'), 'speed');
+  assert.match(await page.innerText('#why'), /A 4\.917 m\/s.*B 0\.894 m\/s.*C 0 m\/s/);
+  assert.doesNotMatch(await page.innerText('body'), /\bmph\b/i);
   await page.waitForFunction(() => location.hash.includes('frame=55'));
   await page.reload();
   await settle();
   assert.equal(await page.inputValue('#timeline'), '55');
-  assert.match(await page.innerText('#why'), /A 11 mph.*B 2 mph.*C 0 mph/);
+  assert.match(await page.innerText('#why'), /A 4\.917 m\/s.*B 0\.894 m\/s.*C 0 m\/s/);
+  await change('chaseSpeed', 11);
+  await change('gateSpeed', 9);
+  await settle();
+  await seek(55);
+  await page.waitForFunction(() => location.hash.includes('units=si'));
+  assert.match(await page.innerText('#why'), /A 11 m\/s.*B 2 m\/s.*C 0 m\/s/);
+  const chaseDownload = page.waitForEvent('download');
+  await click('save');
+  const chaseFile = await (await chaseDownload).path();
+  await page.locator('#upload').setInputFiles({
+    name: 'legacy.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        format: 'Portal Mechanics Lab 1',
+        settings: { ...defaults, scene: 'chase', resolution: 20, chaseSpeed: 11, gateSpeed: 9 },
+        comparing: true,
+        playback: '1',
+      }),
+    ),
+  });
+  await page.waitForFunction(() => document.querySelector('#basic-gateSpeed').value === '4.02336');
+  assert.equal(await control('chaseSpeed').inputValue(), '4.91744');
+  await page.locator('#upload').setInputFiles(chaseFile);
+  await page.waitForFunction(() => document.querySelector('#basic-gateSpeed').value === '9');
+  assert.equal(await control('chaseSpeed').inputValue(), '11');
   await change('gateSpeed', 11);
   await settle();
   assert.match(await page.innerText('#ruleNote'), /No crossing/);

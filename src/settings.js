@@ -13,8 +13,13 @@ export const setups = {
   moon: 'Moon portal',
   chase: 'Portal chase',
 };
-// A 2 mph approach lasts over 100 times longer than the default press.
+// The default chase takes over 100 times longer than the default press.
 export const chaseGrid = 20;
+// Keep the original crossing speeds at full precision in the solver.
+// Short labels still need enough decimals to distinguish a slow approach.
+export function chaseReading(speed) {
+  return String(+speed.toFixed(3));
+}
 export const rules = {
   A: {
     name: 'Platform',
@@ -47,8 +52,8 @@ export function visibleRules(p, comparing) {
 // Label, unit, default, minimum, maximum, increment
 export const controls = {
   speed: ['Press speed', 'm/s', 125, 1, 2000, 1],
-  chaseSpeed: ['Object speed', 'mph', 11, 0, 500, 0.1],
-  gateSpeed: ['Entrance speed', 'mph', 9, 0, 500, 0.1],
+  chaseSpeed: ['Object speed', 'm/s', 4.91744, 0, 223.52, 0.01],
+  gateSpeed: ['Entrance speed', 'm/s', 4.02336, 0, 223.52, 0.01],
   angle: ['Exit angle', '°', 45, 0, 90, 1],
   slide: ['Blue portal slide', 'm/s', 0, -250, 250, 1],
   loop: ['Playback loop', 's', 4.8, 0.5, 600, 0.1],
@@ -77,7 +82,8 @@ export const controls = {
   bearing: ['Orbit direction', '°', 0, -180, 180, 1],
   moonG: ['Lunar gravity', 'm/s²', 1.62, 0, 100, 0.01],
   air: ['Air response', '/ms', 0.8, 0.01, 10, 0.01],
-  jet: ['Jet speed vs. air', '%', 100, 0, 250, 1],
+  // The stored ratio follows the inlet. The editor shows the actual speed.
+  jet: ['Jet speed', 'm/s', 100, 0, 250, 0.01],
   stop: ['Plate distance', 'mm', 100, 10, 1500, 1],
   friction: ['Grain friction', '', 0.45, 0, 2, 0.01],
   cells: ['Accelerometers', '', 8, 3, 12, 1],

@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node tools/build.js",
     "test": "node --test tests/*.test.js",
-    "test:browser": "node tests/browser.js && node tests/export-browser.js"
+    "test:browser": "node tests/browser.js && node tests/export-browser.js && node tests/clipboard-browser.js"
   },
   "devDependencies": { "playwright-core": "1.66.1" }
 }

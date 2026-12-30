@@ -1,12 +1,8 @@
 import { cycleMs, frameAt } from './playback.js';
-import { publicLab } from './share.js';
-import { renderScene, drawRule } from './drawing.js';
-import { brush } from './art.js';
-import { renderStitched } from './stitched.js';
-import { heatColor, gLabel } from './meters.js';
-import { cellDetail, numberValue } from './insight.js';
-import { geometry } from './geometry.js';
-import { bodies, setups, visibleRules } from './settings.js';
+import { gifComposer } from './gif-composer.js';
+import { isNight } from './art.js';
+import { envelope } from './camera.js';
+import { visibleRules } from './settings.js';
 
 // GIF delays are centiseconds. Many decoders substitute 100 ms for a
 // 0 or 1 tick delay. Thin fast runs uniformly and keep both endpoints.
@@ -25,149 +21,44 @@ export function gifTimeline(p, timing, rate) {
   return frames;
 }
 
-function gifViewport(canvas) {
-  // Freeze the layout at click time. Render through the live drawing
-  // functions on detached surfaces, without moving the player's cursor.
-  const target = document.createElement('canvas');
-  target.getContext('2d', { willReadFrequently: true });
-  return { target, size: { w: canvas.clientWidth, h: canvas.clientHeight, density: 2 } };
-}
-
-function gifComposer(canvas, p, runs, compare, selection, peak) {
-  const main = gifViewport(document.getElementById('scene'));
-  const stitch = p.stitched && gifViewport(document.getElementById('stitchedScene'));
-  const sensors = p.object === 'sensor';
-  const detail = sensors && !compare && gifViewport(document.getElementById('cellDetail'));
-  const moon = p.scene === 'moon' && !compare;
-  const dark = document.documentElement.dataset.theme === 'dark';
-  const side = sensors && window.matchMedia('(min-width:761px)').matches;
-  const cases = visibleRules(p, compare);
-  const gutter = side ? (compare ? 164 : 146) : 0;
-  const w = main.size.w + gutter;
-  const head = 36,
-    footer = 34;
-  const separateRule = !compare && w < 590;
-  const top = head + (separateRule ? 32 : 0);
-  const strip = sensors && !side ? 34 + 34 * cases.length : 0;
-  const h =
-    top +
-    main.size.h +
-    strip +
-    (moon ? 50 : 0) +
-    (stitch ? head + stitch.size.h : 0) +
-    (detail ? 140 : 0) +
-    footer;
-  const scale = Math.min(2, Math.max(1, 860 / w), Math.sqrt(1500000 / (w * h)));
-  canvas.width = Math.round(w * scale);
-  canvas.height = Math.round(h * scale);
-  const c = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
-  c.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
-  c.imageSmoothingQuality = 'high';
-  const ink = dark ? '#e8eef7' : '#172a42',
-    muted = dark ? '#acbdd0' : '#536881';
-  function label(text, x, y, size, color = ink, align = 'left', maxWidth = w) {
-    c.font = '600 ' + size + 'px system-ui, sans-serif';
-    c.textAlign = align;
-    c.textBaseline = 'middle';
-    c.fillStyle = color;
-    c.fillText(text, x, y, maxWidth);
-  }
-  const b = brush(c);
-  const title =
-    setups[p.scene] + '  ·  ' + bodies[p.object] + (compare ? '  ·  ' + cases.join(' / ') : '');
-  const relative = geometry(p).relativeSpeed;
-  function metersAt(index) {
-    const x = side ? main.size.w : 0,
-      y = top + (side ? 0 : main.size.h);
-    const width = side ? gutter : w;
-    label((peak ? 'Peak' : 'Live') + ' axial load', x + 10, y + 16, 12);
-    if (!side) label('Red at ' + gLabel(9.80665 * p.fullScale), w - 10, y + 16, 11, muted, 'right');
-    for (const [col, id] of cases.entries()) {
-      const f = runs[id].frames[index];
-      const pitch = side ? Math.min(42, (main.size.h - 84) / p.cells) : (w - 36) / p.cells;
-      const r = Math.min(13, pitch * 0.43);
-      const cx = side ? x + (width * (col + 0.5)) / cases.length : 16;
-      if (compare) label(id, cx, y + (side ? 44 : 49 + col * 34), 12, muted, 'center');
-      for (let i = 0; i < p.cells; i++) {
-        const v = peak ? f.peaks[i] : f.readings[i];
-        const X = side ? (compare ? cx : x + 28) : 30 + (i + 0.5) * pitch;
-        const Y = y + (side ? 56 + (i + 0.5) * pitch : 49 + col * 34);
-        c.fillStyle = heatColor(v, p.fullScale, dark);
-        c.beginPath();
-        c.roundRect(X - r, Y - r, 2 * r, 2 * r, 3);
-        c.fill();
-        if (i === selection) {
-          c.strokeStyle = dark ? '#85bcff' : '#145ce0';
-          c.lineWidth = 2;
-          c.stroke();
-        }
-        const hot = Math.log1p(Math.abs(v) / 9.80665) > 0.72 * Math.log1p(p.fullScale);
-        label(i + 1, X, Y, 11, dark || hot ? 'white' : ink, 'center');
-        if (side && !compare) label(gLabel(v), x + width - 12, Y, 12, ink, 'right', width - 62);
-      }
-    }
-    if (side)
-      label('Red at ' + gLabel(9.80665 * p.fullScale), x + 10, y + main.size.h - 17, 11, muted);
-  }
-  return (index) => {
-    const f = runs[cases[0]].frames[index];
-    c.fillStyle = dark ? '#1b222b' : '#ffffff';
-    c.fillRect(0, 0, w, h);
-    label(title, 12, head / 2, 13, ink, 'left', w - 120);
-    if (!compare) {
-      const x = separateRule ? 12 : 34 + Math.ceil(c.measureText(title).width);
-      drawRule(b, p.rule, x, separateRule ? top - 18 : head / 2, w - x - (separateRule ? 12 : 105));
-    }
-    label(f.t.toFixed(f.t < 1 ? 3 : 2) + ' ms', w - 12, head / 2, 12, muted, 'right');
-    renderScene(main.target, p, runs, index, compare, selection, main.size);
-    c.drawImage(main.target, 0, top, main.size.w, main.size.h);
-    if (sensors) metersAt(index);
-    let y = top + main.size.h + strip;
-    if (moon) {
-      c.fillStyle = '#192e48';
-      c.fillRect(0, y, w, 50);
-      ['Blue vs. Earth', 'From Earth', 'From Moon'].forEach((name, i) => {
-        const speed = [relative, f.speed, f.localSpeed][i],
-          x = (w * (i + 0.5)) / 3;
-        label(name, x, y + 14, 11, '#c7d7ed', 'center');
-        label(
-          i && !f.total ? '—' : numberValue(speed) + ' m/s',
-          x,
-          y + 34,
-          13,
-          'white',
-          'center',
-          w / 3 - 6,
-        );
-      });
-      y += 50;
-    }
-    if (stitch) {
-      label('Stitched view', 12, y + head / 2, 13);
-      label(
-        p.anchor === 'portal' ? 'Portal anchor' : 'Object anchor',
-        w - 12,
-        y + head / 2,
-        12,
-        muted,
-        'right',
+// Keep the original GIF for clients that understand it. A self-contained
+// HTML image also pastes into rich-text editors after the preview closes.
+function copyGif(blob) {
+  if (!navigator.clipboard?.write || !window.ClipboardItem) throw Error('No clipboard');
+  const formats = {};
+  if (ClipboardItem.supports?.('image/gif')) formats['image/gif'] = blob;
+  else if (ClipboardItem.supports?.('web image/gif')) formats['web image/gif'] = blob;
+  // Pass the promise to write during the click, before user activation expires.
+  formats['text/html'] = new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () =>
+      resolve(
+        new Blob(['<img src="', reader.result, '" alt="Portal simulation">'], {
+          type: 'text/html',
+        }),
       );
-      renderStitched(stitch.target, p, runs, index, compare, selection, stitch.size);
-      c.drawImage(stitch.target, 0, y + head, w, stitch.size.h);
-      y += head + stitch.size.h;
-    }
-    if (detail) {
-      const size = { w: Math.min(w, 310), h: 140, density: 2 };
-      cellDetail(detail.target, p, f, selection, size);
-      c.drawImage(detail.target, (w - size.w) / 2, y, size.w, size.h);
-    }
-    label(publicLab, w - 12, h - footer / 2, w < 440 ? 11 : 12, muted, 'right', w - 24);
-    return c.getImageData(0, 0, canvas.width, canvas.height).data;
-  };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+  return navigator.clipboard.write([new ClipboardItem(formats)]);
 }
 
-// Encode one frame at a time. Worker acknowledgements bound memory even
-// when a phone draws much faster than it can compress the pixel data.
+function exportSize(id) {
+  const el = document.getElementById(id);
+  return { w: el.clientWidth, h: el.clientHeight, density: 2 };
+}
+
+function rendererCount(config, length) {
+  if (length < 12 || typeof OffscreenCanvas === 'undefined') return 0;
+  const cores = navigator.hardwareConcurrency || 2;
+  const area = config.scene.w * (config.scene.h + (config.stitched?.h || 0));
+  const limit = navigator.deviceMemory <= 4 || area > 1000000 ? 2 : 4;
+  return Math.min(limit, Math.max(1, cores - 2));
+}
+
+// Keep just the most recent small export for reopening the same dialog.
+// The key includes the visible views, dimensions, theme, probe and timing.
+let lastGif;
 export function exportGif({ p, timing, runs, compare, selection, peak, rate, ready, done }) {
   const dialog = document.getElementById('gifDialog');
   const status = document.getElementById('gifStatus');
@@ -175,27 +66,44 @@ export function exportGif({ p, timing, runs, compare, selection, peak, rate, rea
   const preview = document.getElementById('gifPreview');
   const image = document.getElementById('gifResult');
   const save = document.getElementById('gifSave');
+  const copy = document.getElementById('gifCopy');
+  const actions = document.getElementById('gifActions');
   const close = document.getElementById('gifCancel');
+  const config = {
+    p,
+    compare,
+    selection,
+    peak,
+    dark: isNight(),
+    side: p.object === 'sensor' && window.matchMedia('(min-width:761px)').matches,
+    scene: exportSize('scene'),
+    stitched: p.stitched && exportSize('stitchedScene'),
+  };
   const timeline = gifTimeline(p, timing, rate);
+  const key = JSON.stringify([config, timeline]);
   const samples = Math.min(9, timeline.length);
-  let worker,
-    url,
-    timer,
-    renderFrame,
-    step = 0;
-  bar.max = timeline.length + samples;
+  const jobs = Array.from({ length: samples }, (_, i) => ({
+    index: timeline[Math.round(((timeline.length - 1) * i) / (samples - 1))].index,
+    delay: 0,
+  })).concat(timeline);
+  const ids = visibleRules(p, compare);
+  let timer,
+    closed = false;
+  const workers = [],
+    urls = [];
+  bar.max = jobs.length;
   bar.value = 0;
   bar.hidden = false;
   close.textContent = 'Cancel';
-  preview.hidden = true;
+  preview.hidden = actions.hidden = true;
   status.textContent = 'Waiting for simulation…';
   dialog.showModal();
-  let closed = false;
+
   function releaseEncoder() {
     clearTimeout(timer);
-    worker?.terminate();
-    if (url) URL.revokeObjectURL(url);
-    worker = url = renderFrame = null;
+    for (const worker of workers) worker.terminate();
+    for (const url of urls) URL.revokeObjectURL(url);
+    workers.length = urls.length = 0;
     preview.hidden = true;
     preview.width = preview.height = 1;
   }
@@ -203,20 +111,20 @@ export function exportGif({ p, timing, runs, compare, selection, peak, rate, rea
     if (closed) return;
     closed = true;
     releaseEncoder();
-    dialog.oncancel = close.onclick = image.onerror = null;
+    dialog.oncancel = close.onclick = image.onerror = copy.onclick = null;
     dialog.close();
     dialog.classList.remove('complete');
-    image.hidden = save.hidden = true;
+    image.hidden = actions.hidden = true;
     if (image.hasAttribute('src')) URL.revokeObjectURL(image.src);
     image.removeAttribute('src');
     save.removeAttribute('href');
+    status.removeAttribute('role');
     done(error);
   }
   function showResult(blob) {
     if (closed) return;
     releaseEncoder();
-    // Keep a real image and its backing URL alive for the entire dialog
-    // lifetime, including native context menus and mobile long presses.
+    if (blob.size <= 16 * 1024 * 1024) lastGif = { key, blob };
     save.download =
       [
         'portal',
@@ -230,16 +138,32 @@ export function exportGif({ p, timing, runs, compare, selection, peak, rate, rea
     image.src = save.href;
     dialog.classList.add('complete');
     bar.hidden = true;
-    image.hidden = save.hidden = false;
+    image.hidden = actions.hidden = false;
     close.textContent = 'Close';
-    status.textContent =
-      'Right-click or press and hold to copy or save.' +
-      (cycleMs(p, timing, rate) < 40 ? ' Minimum GIF duration is 40 ms.' : '');
-    save.textContent =
-      'Save GIF · ' +
-      (blob.size < 100000
+    const duration = timeline.reduce((sum, f) => sum + f.delay, 0) / 100;
+    const fileSize =
+      blob.size < 100000
         ? Math.ceil(blob.size / 1000) + ' KB'
-        : (blob.size / 1e6).toFixed(2) + ' MB');
+        : (blob.size / 1e6).toFixed(2) + ' MB';
+    status.setAttribute('role', 'status');
+    status.textContent =
+      fileSize +
+      ' · ' +
+      (cycleMs(p, timing, rate) < 40 ? 'Minimum GIF duration is 40 ms.' : duration + ' s');
+    copy.disabled = false;
+    copy.onclick = async () => {
+      copy.disabled = true;
+      status.textContent = 'Copying…';
+      try {
+        await copyGif(blob);
+        if (!closed) status.textContent = 'GIF copied. If it pastes as a still, use Save GIF.';
+      } catch {
+        if (!closed)
+          status.textContent = 'Couldn’t copy. Use Save GIF or press and hold the preview.';
+      } finally {
+        if (!closed) copy.disabled = false;
+      }
+    };
   }
   function cancel() {
     finish();
@@ -249,53 +173,130 @@ export function exportGif({ p, timing, runs, compare, selection, peak, rate, rea
     cancel();
   };
   close.onclick = cancel;
-  function send() {
+
+  function script(source) {
+    const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+    urls.push(url);
+    return url;
+  }
+  function start(count) {
+    let encoder;
+    function fail(error) {
+      if (closed || (encoder && encoder !== workers[0])) return;
+      if (count) {
+        // Some browsers expose OffscreenCanvas without worker 2D support.
+        releaseEncoder();
+        bar.value = 0;
+        start(0);
+      } else finish(error.message || 'Could not export this simulation.');
+    }
+    try {
+      encoder = new Worker(script(GIF_WORKER_SOURCE));
+      workers.push(encoder);
+      encoder.onerror = fail;
+      const local = !count && gifComposer(config);
+      const idle = [],
+        queued = new Map();
+      let sent = 0,
+        next = 0,
+        acknowledged = 0,
+        lastPaint = -Infinity;
+      const previewContext = preview.getContext('2d', { alpha: false });
+      function submit(frame) {
+        const { width, height, data: pixels } = frame;
+        const { delay } = jobs[sent++];
+        const now = performance.now();
+        if (now - lastPaint >= 80 || sent === jobs.length) {
+          if (preview.width !== width || preview.height !== height) {
+            preview.width = width;
+            preview.height = height;
+          }
+          previewContext.putImageData(frame, 0, 0);
+          preview.hidden = false;
+          lastPaint = now;
+        }
+        bar.value = sent;
+        status.textContent = !delay
+          ? 'Preparing colors…'
+          : 'Frame ' + (sent - samples) + ' of ' + timeline.length;
+        encoder.postMessage(
+          { pixels, width, height, repeat: p.repeat, delay, last: sent === jobs.length },
+          [pixels.buffer],
+        );
+      }
+      // Rendering can run ahead of compression by a few frames. Hold
+      // out-of-order results until all earlier frames have been submitted.
+      function pump() {
+        if (encoder !== workers[0]) return;
+        try {
+          while (queued.has(sent)) {
+            const frame = queued.get(sent);
+            queued.delete(sent);
+            submit(frame);
+          }
+          const capacity = count ? count + 2 : 2;
+          while (next < jobs.length && next - acknowledged < capacity && (local || idle.length)) {
+            const step = next++;
+            const { index } = jobs[step];
+            if (local) submit(local(runs, index));
+            else {
+              const frames = {};
+              // Crossing event records are used by the inspector only.
+              for (const id of ids) frames[id] = { ...runs[id].frames[index], events: undefined };
+              idle.pop().postMessage({ step, index, frames });
+            }
+          }
+        } catch (e) {
+          fail(e);
+        }
+      }
+      encoder.onmessage = ({ data }) => {
+        if (encoder !== workers[0]) return;
+        if (data) showResult(data);
+        else {
+          acknowledged++;
+          pump();
+        }
+      };
+      if (count) {
+        const centers = {};
+        if (p.trails)
+          for (const id of ids) centers[id] = runs[id].frames.map((f) => envelope(p, f).center);
+        const url = script(GIF_RENDERER_SOURCE);
+        for (let i = 0; i < count; i++) {
+          const worker = new Worker(url);
+          workers.push(worker);
+          idle.push(worker);
+          worker.onerror = fail;
+          worker.onmessage = ({ data }) => {
+            idle.push(worker);
+            queued.set(data.step, data.image);
+            pump();
+          };
+          worker.postMessage({ config, centers });
+        }
+      }
+      pump();
+    } catch (e) {
+      fail(e);
+    }
+  }
+  function begin() {
     if (closed) return;
     try {
-      if (!worker) {
-        // A very small custom rate can require an impractical number
-        // of continuation frames, even for a single static hold.
-        if (cycleMs(p, timing, rate) / 655350 > 65535)
-          throw Error('GIF duration is too long. Increase playback speed.');
-        if (!ready()) {
-          timer = setTimeout(send, 60);
-          return;
-        }
-        renderFrame = gifComposer(preview, p, runs, compare, selection, peak);
-        url = URL.createObjectURL(new Blob([GIF_WORKER_SOURCE], { type: 'text/javascript' }));
-        worker = new Worker(url);
-        worker.onerror = (event) => finish(event.message || 'Could not encode the GIF.');
-        worker.onmessage = ({ data }) => {
-          if (data) showResult(data);
-          else send();
-        };
+      if (cycleMs(p, timing, rate) / 655350 > 65535)
+        throw Error('GIF duration is too long. Increase playback speed.');
+      if (lastGif?.key === key) return showResult(lastGif.blob);
+      if (!ready()) {
+        timer = setTimeout(begin, 60);
+        return;
       }
-      const sampling = step < samples;
-      const pos = sampling
-        ? Math.round(((timeline.length - 1) * step) / (samples - 1))
-        : step - samples;
-      const { index, delay } = timeline[pos];
-      status.textContent = sampling
-        ? 'Preparing colors…'
-        : 'Frame ' + (pos + 1) + ' of ' + timeline.length;
-      const pixels = renderFrame(index);
-      preview.hidden = false;
-      bar.value = ++step;
-      worker.postMessage(
-        {
-          pixels,
-          width: preview.width,
-          height: preview.height,
-          repeat: p.repeat,
-          delay: sampling ? 0 : delay,
-          last: step === bar.max,
-        },
-        [pixels.buffer],
-      );
+      status.textContent = 'Preparing colors…';
+      start(rendererCount(config, timeline.length));
     } catch (e) {
       finish(e.message || 'Could not export this simulation.');
     }
   }
-  timer = setTimeout(send, 0);
+  timer = setTimeout(begin, 0);
   return cancel;
 }

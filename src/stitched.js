@@ -1,6 +1,6 @@
 import { geometry } from './geometry.js';
 import { surface, material, palette, drawRule } from './drawing.js';
-import { brush } from './art.js';
+import { brush, isNight } from './art.js';
 import { visibleRules } from './settings.js';
 
 // In the solver, x is tangent to the opening and positive z points out of
@@ -122,7 +122,7 @@ export function renderStitched(canvas, p, runs, index, comparison, selection, si
   const { ctx: c, w, h } = surface(canvas, size);
   const b = brush(c),
     colors = palette(p),
-    dark = document.documentElement.dataset.theme === 'dark';
+    dark = isNight();
   const ids = visibleRules(p, comparison),
     stacked = comparison && w < 570;
   const W = stacked ? w : w / ids.length,
@@ -167,5 +167,5 @@ export function renderStitched(canvas, p, runs, index, comparison, selection, si
     c.restore();
     c.restore();
   });
-  canvas.dataset.frame = index;
+  if (canvas.dataset) canvas.dataset.frame = index;
 }

@@ -2,6 +2,27 @@
 
 [Method and reproduction commands](../README.md#performance-and-precision) · [Baseline cf30027](https://github.com/deseret-engineer/portal-mechanics-lab/tree/cf30027)
 
+## GIF export
+
+Each run opens a fresh page in Chromium 159.0.8154.58 at 1340 × 1000. The timer starts after simulation, at the export click, and stops when the browser decodes the preview. The 153 frames, 4.8 s duration, and viewport dimensions are the same for both builds. Repeat exports from the in-memory cache are excluded. Timings depend on the device and browser.
+
+| Scene | [Previous build](https://github.com/deseret-engineer/portal-mechanics-lab/tree/22609ff) (ms) | Parallel export (ms) | Median speedup |
+| --- | --- | --- | ---: |
+| Press, A/B/C | 4044, 4071, 4140 | 1000, 1061, 998 | 4.07× |
+| Press, A/B/C with Stitched view | 6775, 7054, 6849 | 1676, 1546, 1556 | 4.40× |
+| Moon, A/B | 4284, 4160, 4179 | 1139, 1154, 1157 | 3.62× |
+| Press, B | 2934, 3043, 2938 | 844, 849, 822 | 3.48× |
+
+Run these commands from the repository root after installing the browser test dependency.
+
+```sh
+git show 22609ff:index.html > /tmp/portal-before-gif.html
+node tools/gif-benchmark.js /tmp/portal-before-gif.html 3
+node tools/gif-benchmark.js index.html 3
+```
+
+The encoder stores a list of changed pixel offsets and compresses long unchanged regions in runs. The list uses three additional bytes per pixel compared with the previous index buffer. Rendering uses up to four workers, each with its own drawing surfaces. The queue limits outstanding frames, and browsers without worker canvas support can still render sequentially.
+
 ## Complete browser runs
 
 Chromium 159.0.8154.58 on the same machine, 1340 × 1000 viewport, 6,400 particles per case, 153 frames. Each timing includes fresh worker computation followed by rendering all frames once, including a synchronous canvas pixel readback per frame. It excludes playback delays and network transfer. The sum uses each scene's median.

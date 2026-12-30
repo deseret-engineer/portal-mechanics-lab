@@ -25,19 +25,19 @@ These rules apply at transfer. Bonds, collisions, gravity and air can change vel
 
 ## Portal chase
 
-[Run the 11 mph vs. 9 mph test](https://deseret-engineer.github.io/portal-mechanics-lab/#v=1&scene=chase&compare=1&loop=4.8) or choose **Portal chase**. The square travels along a horizontal guide at 11 mph. The entrance moves away at 9 mph. With a stationary 45° exit, the first particle leaves at **11 mph in A**, **2 mph in B** and **0 mph in C**. A uses the speed measured from the platform. B uses the 2 mph closing speed. C matches the stationary exit.
+[Run the chase test](https://deseret-engineer.github.io/portal-mechanics-lab/#v=1&scene=chase&compare=1&loop=4.8) or choose **Portal chase**. A square travels at 4.91744 m/s toward an entrance moving away at 4.02336 m/s. With a stationary 45° exit, the first particle leaves at **4.917 m/s in A**, **0.894 m/s in B** and **0 m/s in C** (rounded). A uses the platform speed of the square. B uses the closing speed. C matches the stationary exit.
 
 **First out** records the speed at the instant the first particle crosses. **Now** shows the current speed of the group that has emerged. Gravity acts beyond the guide. Bonds and contact can speed up, slow down or stall the rest of the square. If the entrance moves as fast as the square or faster, the square cannot catch it.
 
-The longer chase uses its own grid, initially 20 × 20. Change it under **More settings**. Both speeds and the active grid travel with a shared link.
+The longer chase uses its own grid, initially 20 × 20. Change it under **More settings**. Shared links include both speeds and the active grid. Existing links and saved runs convert older chase speeds to m/s automatically.
 
-![First particle speeds for the 11 mph square and the 9 mph entrance](docs/comparison.png)
+![First particle speeds in m/s for the moving square and entrance](docs/comparison.png)
 
 ## Export and share
 
-**Export GIF** shows an animated preview of the full simulation from the first frame, even when paused. Right-click or press and hold the image to copy or save it. **Save GIF** preserves the animation in browsers that copy a single frame. Each case label includes a short explanation. The site address appears at the bottom right on a footer that matches the theme. The GIF includes only the selected cases, along with zoom, theme, tracking, Moon and sensor readouts, and Stitched view when open. The settings panel, transport controls and measurements graph stay out of the animation. The player returns to its previous position after export or cancellation.
+**Export GIF** shows an animated preview of the full simulation from the first frame, even when paused. **Copy GIF** puts the animation on the clipboard for compatible apps and rich-text editors. If pasting is blocked or produces a still image, select **Save GIF** and attach the file. Right-click and long press also work on the preview. Each case label includes a short explanation. The site address appears at the bottom right on a footer that matches the theme. The GIF includes only the selected cases, along with zoom, theme, tracking, Moon and sensor readouts, and Stitched view when open. The settings panel, transport controls and measurements graph stay out of the animation. The player returns to its previous position after export or cancellation.
 
-The browser encodes locally, including offline. Playback rate, loop length, repeat and end hold carry over. GIF uses 10 ms ticks. Very fast runs sample fewer frames to keep each delay at least 20 ms, preserving the endpoints. A two-frame GIF takes at least 40 ms. The export uses a shared palette and only rewrites changed pixels.
+The browser renders frames in parallel where supported, then compresses them in order. Everything runs locally, including offline. Reopening an unchanged export reuses the last GIF up to 16 MiB. Playback rate, loop length, repeat and end hold carry over. GIF uses 10 ms ticks. Very fast runs sample fewer frames to keep each delay at least 20 ms, preserving the endpoints. A two-frame GIF takes at least 40 ms. The export uses a shared palette and only rewrites changed pixels.
 
 **Copy link** preserves the chosen setup. Links share one [social preview](docs/portal-card.png) because the settings in the URL fragment are read in the browser. Run `node tools/social-card.js` after building to regenerate the image from a Moon simulation with Chromium.
 
@@ -71,7 +71,7 @@ The default instrument has 129 housing nodes plus 13 internal nodes per cell, or
 
 [Compare A and B on the Moon](https://deseret-engineer.github.io/portal-mechanics-lab/#v=1&scene=moon&angle=90&views=AB&compare=1&loop=4.8&frame=55). Use **Show** to add C or hide either case.
 
-Air moves toward the entrance on Earth. A widening jet emerges on the lunar side. It pulls nearby particles toward the local air velocity and decays over two object lengths. Set **Jet speed vs. air** to zero to isolate the entrance flow. The entrance is fixed to the Earth platform. The exit camera follows the lunar surface. **Earth–Moon motion** adds the relative surface velocity to any manual slide of the opening. Switch it off to isolate the air and gravity effects. The readouts distinguish the speed seen from Earth, the speed seen from the Moon, and motion relative to blue.
+Air moves toward the entrance on Earth. A widening jet emerges on the lunar side. It pulls nearby particles toward the local air velocity and decays over two object lengths. Set **Jet speed** to 0 m/s to isolate the entrance flow. Changing the inlet air speed scales the jet proportionally. The entrance is fixed to the Earth platform. The exit camera follows the lunar surface. **Earth–Moon motion** adds the relative surface velocity to any manual slide of the opening. Switch it off to isolate the air and gravity effects. The readouts distinguish the speed seen from Earth, the speed seen from the Moon, and motion relative to blue.
 
 The default is a simplified aligned example. The lunar site moves at the Moon's mean orbital speed of 1,022 m/s minus about 4.6 m/s for near-side rotation. The Earth site moves in the same direction at 465.1 m/s, giving **552.3 m/s** of relative motion before manual slide. See [NASA's Moon Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html) for the orbit, radius and rotation period, and [The Rotating Earth](https://pwg.gsfc.nasa.gov/stargaze/Srotfram1.htm) for equatorial speed.
 

@@ -9,7 +9,13 @@ import {
 } from './playback.js';
 import { exportGif } from './export.js';
 import { renderStitched } from './stitched.js';
-import { experimentHash, metricOptions, publicExperimentURL, readExperiment } from './share.js';
+import {
+  experimentHash,
+  metricOptions,
+  publicExperimentURL,
+  readExperiment,
+  settingsInSI,
+} from './share.js';
 import { meterPanel } from './meters.js';
 import { sandLayout } from './sand.js';
 import {
@@ -22,14 +28,16 @@ import {
   controls,
   sandShapes,
   chaseGrid,
+  chaseReading,
 } from './settings.js';
-import { geometry, plan, MPH } from './geometry.js';
+import { geometry, plan } from './geometry.js';
 import { renderScene } from './drawing.js';
 import { comparisonRows } from './camera.js';
 import { traces, numberValue, measure, explain, chart, cellDetail } from './insight.js';
 
 const $ = (id) => document.getElementById(id);
 const icons = {
+  copy: 'M8 8h13v13H8zM16 5V3H3v13h2',
   sun: 'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
   link: 'M9 15l6-6m-3-3 2.5-2.5a4.25 4.25 0 0 1 6 6L17 13M7 11l-3.5 3.5a4.25 4.25 0 0 0 6 6L12 18',
   film: 'M3 4h18v16H3zM7 4v16M17 4v16M3 9h4m-4 6h4M17 9h4m-4 6h4M10 9l4 3-4 3z',
@@ -432,7 +440,12 @@ choices(document.querySelector('.rules'), 'rule', rules);
 choices($('objects'), 'object', bodies);
 choices($('scenarios'), 'scene', setups);
 function numericField(key, target, quick) {
-  const [name, unit, , lo, hi, step] = controls[key];
+  const [name, unit, , lo, limit, step] = controls[key];
+  const jet = key === 'jet';
+  const hi = jet ? (settings.speed * limit) / 100 : limit;
+  const initial = jet ? +((settings.speed * settings.jet) / 100).toFixed(8) : settings[key];
+  // Allow exact speeds in the box independently of the slider's step.
+  const precise = jet || key === 'chaseSpeed' || key === 'gateSpeed';
   const row = document.createElement('div');
   row.className = quick ? 'knob' : 'option';
   const id = (quick ? 'basic-' : 'edit-') + key;
@@ -448,9 +461,9 @@ function numericField(key, target, quick) {
     '" max="' +
     hi +
     '" step="' +
-    step +
+    (precise ? 'any' : step) +
     '" value="' +
-    settings[key] +
+    initial +
     '">' +
     unit +
     '</div>';
@@ -533,12 +546,9 @@ function sync() {
   if (comparing) {
     $('ruleNote').textContent = chase
       ? settings.chaseSpeed > settings.gateSpeed
-        ? settings.chaseSpeed +
-          ' − ' +
-          settings.gateSpeed +
-          ' = ' +
-          numberValue(settings.chaseSpeed - settings.gateSpeed) +
-          ' mph closing speed. Gravity acts after crossing.'
+        ? 'Closing speed ' +
+          chaseReading(axes.approachSpeed) +
+          ' m/s. Gravity acts after crossing.'
         : 'No crossing. The object must be faster than the entrance.'
       : 'Select a panel for details.';
   } else {
@@ -731,7 +741,7 @@ function render() {
       metrics.append(node);
     }
     const strong = node.lastChild;
-    const text = numberValue(num) + ' ';
+    const text = (chase && unit === 'm/s' ? chaseReading(num) : numberValue(num)) + ' ';
     if (node.firstChild.data !== name) node.firstChild.data = name;
     if (strong.firstChild.data !== text) strong.firstChild.data = text;
     if (strong.lastChild.textContent !== unit) strong.lastChild.textContent = unit;
@@ -746,7 +756,7 @@ function render() {
     if (chase) {
       const results = ids.map((id) => {
         const v = runs[id].frames[i].crossingSpeed;
-        return id + ' ' + (v == null ? '—' : numberValue(v / MPH) + ' mph');
+        return id + ' ' + (v == null ? '—' : chaseReading(v) + ' m/s');
       });
       why = 'First particle out  ·  ' + results.join('  ·  ');
     }
@@ -766,8 +776,7 @@ function render() {
       stat('Axial load', f.readings[cell] / 9.80665, 'g');
     } else {
       stat('Transferred', f.total, '/ ' + total.toLocaleString('en-US'));
-      if (chase) stat('Group speed', f.speed / MPH, 'mph');
-      else stat(moon ? 'Speed vs. blue' : 'Group speed', moon ? f.relativeSpeed : f.speed, 'm/s');
+      stat(moon ? 'Speed vs. blue' : 'Group speed', moon ? f.relativeSpeed : f.speed, 'm/s');
       if (settings.object === 'sand') stat('Spread', f.width, 'mm');
       else if (settings.object === 'can') stat('Shortening', f.shortening, '%');
       else stat('Peak strain', f.peak * 100, '%');
@@ -780,7 +789,7 @@ function render() {
   pressed($('track'), selected !== null);
   if (!$('probe').hidden) {
     const event = run.events[selected];
-    const vec = (pair) => '(' + pair.map((v) => numberValue(chase ? v / MPH : v)).join(', ') + ')';
+    const vec = (pair) => '(' + pair.map(chase ? chaseReading : numberValue).join(', ') + ')';
     const summary =
       event && f.t + 1e-7 >= event.time
         ? 'At ' +
@@ -789,7 +798,7 @@ function render() {
           vec(event.before) +
           ' → ' +
           vec(event.after) +
-          (chase ? ' mph (right, up).' : ' m/s (right, up).')
+          ' m/s (right, up).'
         : 'Awaiting crossing.';
     const a = geometry(settings);
     const local =
@@ -1176,6 +1185,7 @@ function openSettings() {
       'Earth–Moon velocities',
       ['orbitalMotion', 'orbit', 'earthSpin', 'lunarSpin', 'bearing', 'air', 'jet', 'moonG'],
       true,
+      'Jet speed scales with air speed, up to ' + settings.speed * 2.5 + ' m/s at this setting.',
     );
   group(
     'Opening and alignment',
@@ -1292,6 +1302,11 @@ $('editor').onsubmit = (e) => {
   for (const input of $('fields').querySelectorAll('input,select')) {
     if (input.disabled || input.id === 'edit-customDensity') continue;
     const key = input.id.slice(5);
+    if (key === 'jet') {
+      // Changing another field must leave the original ratio untouched.
+      if (input.value !== input.defaultValue) data.jet = (+input.value * 100) / data.speed;
+      continue;
+    }
     data[key] =
       input.type === 'checkbox'
         ? input.checked
@@ -1358,6 +1373,7 @@ $('exportGif').onclick = () => {
 $('save').onclick = () => {
   const file = {
     format: 'Portal Mechanics Lab 1',
+    units: 'si',
     settings,
     playback: playbackRate,
     comparing,
@@ -1419,7 +1435,7 @@ $('upload').onchange = async (e) => {
       earthSpin: defaults.earthSpin,
       lunarSpin: defaults.lunarSpin,
       bearing: defaults.bearing,
-      ...saved.settings,
+      ...settingsInSI(saved.settings, saved.units),
       ...(saved.settings.bend === undefined ? { shell: defaults.shell } : {}),
     });
     comparing = saved.comparing;

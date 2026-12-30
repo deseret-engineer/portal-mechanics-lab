@@ -1,5 +1,4 @@
 import { sandLayout } from './sand.js';
-export const MPH = 0.44704; // metres per second per mile per hour
 // The lab is the Earth entrance platform frame. Velocities are constant over
 // each run. All angles are measured from horizontal.
 export function geometry(p) {
@@ -7,8 +6,8 @@ export function geometry(p) {
   const chase = p.scene === 'chase';
   // A horizontal guide supports the incoming object against gravity.
   const direction = chase ? 0 : p.scene === 'floor' ? -1 : 1;
-  const gateSpeed = chase ? p.gateSpeed * MPH : 0;
-  const approachSpeed = chase ? (p.chaseSpeed - p.gateSpeed) * MPH : p.speed;
+  const gateSpeed = chase ? p.gateSpeed : 0;
+  const approachSpeed = chase ? p.chaseSpeed - gateSpeed : p.speed;
   const sin = Math.sin((p.angle * Math.PI) / 180),
     cos = Math.cos((p.angle * Math.PI) / 180);
   const lunar = p.scene === 'moon' && p.orbitalMotion;
@@ -110,7 +109,7 @@ export function plan(p) {
   // through an empty gate does not increase a spring's natural frequency.
   const travel =
     (chase
-      ? Math.max(Math.abs(axes.approachSpeed), p.chaseSpeed * MPH)
+      ? Math.max(Math.abs(axes.approachSpeed), p.chaseSpeed)
       : p.speed * Math.max(1, p.scene === 'moon' ? p.jet * 0.01 : 1)) +
     slip +
     p.gravity * window * 0.001;

@@ -93,7 +93,10 @@
       <img id="gifResult" alt="Animated simulation" hidden />
       <div class="gifFoot">
         <span id="gifStatus"></span>
-        <a id="gifSave" hidden download>Save GIF</a>
+        <div id="gifActions" hidden>
+          <button id="gifCopy" type="button" data-icon="copy" title="Copy animation to clipboard">Copy GIF</button>
+          <a id="gifSave" data-icon="save" download>Save GIF</a>
+        </div>
         <progress id="gifProgress" aria-label="GIF export progress"></progress>
       </div>
     </dialog>
@@ -344,9 +347,9 @@
         </p>
         <h3>Portal chase</h3>
         <p>
-          A horizontal guide carries the object toward a moving entrance. At 11 mph it gains
-          on a 9 mph entrance by 2 mph. With a fixed exit, the first particle leaves at
-          11 mph in A, 2 mph in B and 0 mph in C. Gravity acts after crossing.
+          A 4.917 m/s object gains on a 4.023 m/s entrance at 0.894 m/s.
+          With a fixed exit, the first particle leaves at 4.917 m/s in A,
+          0.894 m/s in B and 0 m/s in C. Gravity acts after crossing.
         </p>
         <h3>Stitched view</h3>
         <p>
@@ -368,8 +371,8 @@
           Editing the loop sets the total playback time, including the end hold.
         </p>
         <p>
-          <b>Export GIF</b> previews the full run with all open simulation views. Right-click or
-          press and hold the GIF to copy or save it.
+          <b>Export GIF</b> previews all open views. Use <b>Copy GIF</b> to paste the animation.
+          If an app drops the animation, use <b>Save GIF</b> and attach the file.
           <b>Copy link</b> shares the setup. Pause first to include the exact frame. Save and Load
           use local files.
         </p>
@@ -393,7 +396,7 @@
         </p>
         <p>
           Air accelerates material toward orange. The jet expands and weakens over two object
-          lengths beyond blue. Jet speed is a percentage of entrance air speed.
+          lengths beyond blue. Jet speed scales with entrance air speed.
         </p>
         <p>
           <a

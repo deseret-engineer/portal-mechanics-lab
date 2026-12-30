@@ -17,7 +17,7 @@ function run(options) {
 }
 
 // Keep the 11:9 speed ratio but shorten the run for the full object and sensor matrices.
-const fastChase = { chaseSpeed: 440, gateSpeed: 360 };
+const fastChase = { chaseSpeed: 196.6976, gateSpeed: 160.9344 };
 
 test('The press moves down. The uncontacted square rests on the platform, top row first.', () => {
   for (const [w, h] of [
@@ -115,20 +115,17 @@ test('A keeps the speed gained under gravity up to the instant of crossing', () 
   close(first.after[0], 0);
   close(first.after[1], speed);
 });
-test('An 11 mph square catching a 9 mph entrance exits at 11, 2 or 0 mph', () => {
-  const mph = 0.44704;
+test('The chase preset exits at 4.91744, 0.89408 or 0 m/s', () => {
   const p = {
     ...defaults,
     scene: 'chase',
     angle: 45,
-    chaseSpeed: 11,
-    gateSpeed: 9,
     slide: 0,
     resolution: 12,
   };
   for (const [rule, expected] of [
-    ['A', 11],
-    ['B', 2],
+    ['A', 4.91744],
+    ['B', 0.89408],
     ['C', 0],
   ]) {
     const sim = simulation({ ...p, rule });
@@ -137,15 +134,27 @@ test('An 11 mph square catching a 9 mph entrance exits at 11, 2 or 0 mph', () =>
     assert.ok(frame, 'No crossing in case ' + rule);
     // Measure at transfer, before bonds and gravity affect the emerging object.
     const first = frame.events[0];
-    close(first.time, (p.gap + p.size / (2 * p.resolution)) / (2 * mph));
-    close(first.before[0] / mph, 11);
+    close(first.time, (p.gap + p.size / (2 * p.resolution)) / 0.89408);
+    close(first.before[0], 4.91744);
     close(first.before[1], 0);
-    close(first.normalIn / mph, 2);
-    close(first.after[0] / mph, expected * Math.SQRT1_2);
-    close(first.after[1] / mph, expected * Math.SQRT1_2);
+    close(first.normalIn, 0.89408);
+    close(first.after[0], expected * Math.SQRT1_2);
+    close(first.after[1], expected * Math.SQRT1_2);
     assert.equal(typeof frame.crossingSpeed, 'number');
-    close(frame.crossingSpeed / mph, expected);
+    close(frame.crossingSpeed, expected);
     assert.equal(sim.sample().crossingSpeed, frame.crossingSpeed);
+  }
+});
+test('Custom chase speeds enter the solver directly in m/s', () => {
+  for (const [rule, speed] of [
+    ['A', 11],
+    ['B', 2],
+    ['C', 0],
+  ]) {
+    const axes = geometry({ ...defaults, scene: 'chase', chaseSpeed: 11, gateSpeed: 9, rule });
+    assert.equal(axes.approachSpeed, 2);
+    assert.equal(axes.entry(2) - axes.entry(0), 18);
+    close(Math.hypot(...axes.outgoing(...axes.cross(0, axes.approachSpeed))), speed);
   }
 });
 test('A square cannot catch an entrance moving as fast or faster', () => {
@@ -163,7 +172,7 @@ test('A square cannot catch an entrance moving as fast or faster', () => {
     const last = frames.at(-1);
     assert.equal(last.total, 0);
     assert.equal(last.crossingSpeed, null);
-    close(last.data[1] - frames[0].data[1], (11 - gateSpeed) * 0.44704 * last.t, 1e-5);
+    close(last.data[1] - frames[0].data[1], (11 - gateSpeed) * last.t, 1e-5);
   }
 });
 test('Can hits the plate and deforms. Sensor rings after a stop.', () => {

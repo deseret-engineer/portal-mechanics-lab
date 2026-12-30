@@ -33,7 +33,7 @@ const worker = flatten([
   'worker',
 ]);
 const gifWorker = flatten(['gif', 'gif-worker']);
-const app = flatten([
+const drawing = [
   'settings',
   'sand',
   'geometry',
@@ -46,9 +46,10 @@ const app = flatten([
   'meters',
   'share',
   'playback',
-  'export',
-  'app',
-]);
+  'gif-composer',
+];
+const gifRenderer = flatten([...drawing, 'gif-renderer']);
+const app = flatten([...drawing, 'export', 'app']);
 const html = read('shell.html')
   .replace('<!--styles-->', () => '<style>\n' + read('style.css') + '</style>')
   .replace(
@@ -58,6 +59,8 @@ const html = read('shell.html')
       JSON.stringify(worker) +
       ';\nconst GIF_WORKER_SOURCE=' +
       JSON.stringify(gifWorker) +
+      ';\nconst GIF_RENDERER_SOURCE=' +
+      JSON.stringify(gifRenderer) +
       ';\n' +
       app +
       '\n</script>',

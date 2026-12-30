@@ -1,7 +1,7 @@
 import { sensorSpec } from './sensor.js';
-import { brush } from './art.js';
+import { brush, isNight } from './art.js';
 import { surface } from './drawing.js';
-import { MPH } from './geometry.js';
+import { chaseReading } from './settings.js';
 
 export const traces = {
   rimHits: ['Barrier contacts', 'particles', 'Unique particles that touched a rim or the floor.'],
@@ -12,11 +12,6 @@ export const traces = {
   ],
   pairs: ['Self-contact', 'pairs', 'Nearby nonbonded pairs in contact at the last step.'],
   speed: ['Group speed in the room', 'm/s', 'Exit group speed in the platform frame.'],
-  mph: [
-    'Live group speed',
-    'mph',
-    'Speed of the material already through, seen from the platform.',
-  ],
   localSpeed: [
     'Speed from Moon',
     'm/s',
@@ -55,7 +50,6 @@ export function numberValue(x) {
   return oneDecimal.format(x);
 }
 export function measure(f, key, cell = 0) {
-  if (key === 'mph') return f.speed / MPH;
   if (key === 'reading') return f.readings[cell] / 9.80665;
   if (key === 'offset') return f.offsets[cell];
   if (key === 'progress') return f.fraction * 100;
@@ -98,11 +92,11 @@ export function explain(p, f, last, cell = 0) {
         ? 'The exit jet is off. Lunar gravity acts after transfer.'
         : 'Air flows toward the opening on Earth.';
   if (p.scene === 'chase') {
-    if (!f.total) return 'The gap closes at ' + numberValue(p.chaseSpeed - p.gateSpeed) + ' mph.';
+    if (!f.total) return 'The gap closes at ' + chaseReading(p.chaseSpeed - p.gateSpeed) + ' m/s.';
     return (
       'First out at ' +
-      numberValue(f.crossingSpeed / MPH) +
-      ' mph. Gravity and contact can change the speed afterward.'
+      chaseReading(f.crossingSpeed) +
+      ' m/s. Gravity and contact can change the speed afterward.'
     );
   }
   if (!f.total)
@@ -131,7 +125,7 @@ export function chart(
 ) {
   const { duration: time, split, window: focusTime } = timing;
   const { ctx, w, h } = surface(canvas);
-  const dark = document.documentElement.dataset.theme === 'dark';
+  const dark = isNight();
   const left = 61,
     right = w - 16,
     top = 14,
@@ -222,7 +216,7 @@ export function cellDetail(canvas, p, f, index, size) {
   const { ctx, w, h } = surface(canvas, size);
   const b = brush(ctx),
     { base, inner } = sensorSpec(p).cell(index);
-  const dark = document.documentElement.dataset.theme === 'dark';
+  const dark = isNight();
   const ink = dark ? '#d2dfed' : '#35495f',
     center = f.data[4 * (base + 8) + 1];
   const pitch = p.size / p.cells,

@@ -1,7 +1,14 @@
 import { sensorSpec } from './sensor.js';
+// Export workers draw with the same helpers on their own offscreen surfaces.
+export const paintSource = {
+  canvas: () => document.createElement('canvas'),
+  dark: () => document.documentElement.dataset.theme === 'dark',
+};
+export const isNight = () => paintSource.dark();
+
 // Canvas drawing helpers, all dimensions in CSS pixels.
 export function brush(c) {
-  const dark = document.documentElement.dataset.theme === 'dark';
+  const dark = isNight();
   function ramp(x, y, X, Y, ...colors) {
     const g = c.createLinearGradient(x, y, X, Y);
     colors.forEach((s, i) => g.addColorStop(i / (colors.length - 1), s));
@@ -270,7 +277,7 @@ let sky;
 // outline centered on Africa and the Mediterranean.
 function planet() {
   if (sky) return sky;
-  sky = document.createElement('canvas');
+  sky = paintSource.canvas();
   sky.width = sky.height = 256;
   const c = sky.getContext('2d');
   c.translate(128, 128);
@@ -365,7 +372,7 @@ export function lunarScene(b, rect, surfaceY) {
   const W = Math.ceil(w * m.a),
     H = Math.ceil(h * m.d);
   if (!backdrop || backdrop.W !== W || backdrop.H !== H || backdrop.w !== w || backdrop.h !== h) {
-    const canvas = document.createElement('canvas');
+    const canvas = paintSource.canvas();
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
@@ -376,7 +383,7 @@ export function lunarScene(b, rect, surfaceY) {
   const level = surfaceY - y;
   const ridge = h * 0.22;
   if (surfaceY && !backdrop.ground) {
-    const ground = document.createElement('canvas');
+    const ground = paintSource.canvas();
     ground.width = W;
     ground.height = Math.ceil(((h + ridge) * H) / h);
     const ctx = ground.getContext('2d', { willReadFrequently: true });
@@ -407,7 +414,14 @@ export function lunarScene(b, rect, surfaceY) {
     Math.round((x + w) * m.a + m.e) - X,
     Math.round((y + h) * m.d + m.f) - Y,
   );
-  if (surfaceY && !cached) c.drawImage(backdrop.ground, x, surfaceY - ridge, w, h + ridge);
+  if (surfaceY && !cached) {
+    // Match the cached layer's pixel origin and density. A worker can
+    // receive any frame first, including a fractional-width comparison.
+    c.save();
+    c.setTransform(W / w, 0, 0, H / h, X, Y);
+    c.drawImage(backdrop.ground, 0, level - ridge, w, h + ridge);
+    c.restore();
+  }
 }
 
 function paintSky(b, w, h) {

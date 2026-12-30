@@ -1,11 +1,10 @@
-import { geometry, jetWidth, jetSpeed, MPH } from './geometry.js';
-import { rules, visibleRules } from './settings.js';
+import { geometry, jetWidth, jetSpeed } from './geometry.js';
+import { chaseReading, rules, visibleRules } from './settings.js';
 
 import { layout, envelope } from './camera.js';
-import { brush, stick, lunarScene } from './art.js';
+import { brush, stick, lunarScene, paintSource, isNight } from './art.js';
 export { layout } from './camera.js';
 
-const isNight = () => document.documentElement.dataset.theme === 'dark';
 export function surface(canvas, size) {
   const w = size?.w ?? canvas.clientWidth,
     h = size?.h ?? canvas.clientHeight;
@@ -73,7 +72,7 @@ function chaseEntry(b, view, p, x, y, half, rim, thick) {
     for (const gate of [false, true]) {
       const cx = rect.w * (gate ? 0.75 : 0.25);
       const speed = gate ? p.gateSpeed : p.chaseSpeed;
-      const label = (wide ? (gate ? 'Gate ' : 'Start ') : '') + speed + ' mph';
+      const label = (wide ? (gate ? 'Gate ' : 'Start ') : '') + chaseReading(speed) + ' m/s';
       text(
         label,
         cx,
@@ -270,7 +269,7 @@ function airGlow(c, half, length) {
   const end = jetWidth(half, length);
   const ratio = half / end;
   if (!plume || Math.abs(plume.ratio - ratio) > 1e-6) {
-    const canvas = document.createElement('canvas');
+    const canvas = paintSource.canvas();
     const n = 192;
     canvas.width = canvas.height = n;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -493,7 +492,7 @@ function stampFor(radius, halo, shine, square) {
 let pixels;
 function rasterLayer(w, h) {
   if (!pixels) {
-    const canvas = document.createElement('canvas');
+    const canvas = paintSource.canvas();
     pixels = { canvas, ctx: canvas.getContext('2d', { willReadFrequently: true }) };
   }
   const { canvas, ctx } = pixels;
@@ -841,7 +840,7 @@ function pathHistory(b, view, p, run, i) {
   b.clip(view.exitBox);
   c.beginPath();
   for (let j = 0; j <= i; j++) {
-    const v = envelope(p, run.frames[j]).center;
+    const v = run.centers ? run.centers[j] : envelope(p, run.frames[j]).center;
     if (v) c.lineTo(...view.project(...v));
   }
   c.strokeStyle = p.scene === 'moon' ? '#b3e4ffbd' : '#3a76cd97';
@@ -903,10 +902,10 @@ export function renderScene(canvas, p, runs, index, compare, selection, size) {
     moon = p.scene === 'moon';
   const ink = isNight() ? '#d9e3ee' : '#1e354f';
   const pad = compact ? 10 : 17;
-  const mph = (v) => +(v / MPH).toFixed(1) + ' mph';
-  const speed = (f) => (chase ? mph(f.speed) : (moon ? f.localSpeed : f.speed).toFixed(1) + ' m/s');
+  const speed = (f) =>
+    (chase ? chaseReading(f.speed) : (moon ? f.localSpeed : f.speed).toFixed(1)) + ' m/s';
   const firstOut = (f) => {
-    if (f.crossingSpeed != null) return 'First out ' + mph(f.crossingSpeed);
+    if (f.crossingSpeed != null) return 'First out ' + chaseReading(f.crossingSpeed) + ' m/s';
     if (p.chaseSpeed === p.gateSpeed) return 'Same speed';
     return p.chaseSpeed < p.gateSpeed ? 'Moving apart' : 'Approaching';
   };
@@ -931,7 +930,7 @@ export function renderScene(canvas, p, runs, index, compare, selection, size) {
       const ax = geometry(p);
       const dx = (f.tangent * ax.sin + f.normal * ax.cos) / f.localSpeed;
       const dy = (f.tangent * ax.cos - f.normal * ax.sin) / f.localSpeed;
-      const reference = chase ? Math.max(0.01, p.chaseSpeed * MPH) : p.speed;
+      const reference = chase ? Math.max(0.01, p.chaseSpeed) : p.speed;
       const len = Math.min(compact ? 28 : 43, Math.max(14, (35 * f.localSpeed) / reference));
       b.clip(view.exitBox);
       c.save();

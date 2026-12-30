@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaults, visibleRules } from '../src/settings.js';
-import { experimentHash, publicExperimentURL, readExperiment } from '../src/share.js';
+import { experimentHash, publicExperimentURL, readExperiment, settingsInSI } from '../src/share.js';
 
 const read = readExperiment;
 
@@ -139,11 +139,36 @@ test('links keep absolute speeds distinct from legacy loop factors', () => {
 test('Portal chase links round-trip both speeds and the independent grid', () => {
   const initial = read('#v=1&scene=chase&compare=1');
   assert.equal(initial.settings.resolution, 20);
-  assert.equal(initial.metric, 'mph');
+  assert.equal(initial.metric, 'speed');
+  assert.equal(initial.settings.chaseSpeed, 4.91744);
+  assert.equal(initial.settings.gateSpeed, 4.02336);
   assert.deepEqual(read(experimentHash(initial)), initial);
   for (const resolution of [20, 80]) {
     const state = read('#v=1&scene=chase&chaseSpeed=23.5&gateSpeed=11&resolution=' + resolution);
+    assert.equal(state.settings.chaseSpeed, 10.50544);
+    assert.equal(state.settings.gateSpeed, 4.91744);
+    assert.match(experimentHash(state), /units=si/);
     assert.deepEqual(read(experimentHash(state)), state);
   }
   assert.throws(() => read('#v=1&scene=chase&gateSpeed=-5'));
+});
+
+test('Legacy speeds migrate once in links and files, including an omitted default', () => {
+  const old = read('#v=1&scene=chase&gateSpeed=6.5&metric=mph');
+  assert.equal(old.metric, 'speed');
+  assert.equal(old.settings.chaseSpeed, 4.91744);
+  assert.equal(old.settings.gateSpeed, 2.90576);
+  assert.deepEqual(read(experimentHash(old)), old);
+  const metric = read('#v=1&scene=chase&units=si&chaseSpeed=11&gateSpeed=9');
+  assert.equal(metric.settings.chaseSpeed, 11);
+  assert.equal(metric.settings.gateSpeed, 9);
+  assert.deepEqual(read(experimentHash(metric)), metric);
+  const saved = { chaseSpeed: 11, gateSpeed: 9, speed: 125 };
+  assert.deepEqual(settingsInSI(saved, 'si'), saved);
+  assert.deepEqual(settingsInSI(saved), { chaseSpeed: 4.91744, gateSpeed: 4.02336, speed: 125 });
+  assert.deepEqual(settingsInSI({ speed: 125 }), { speed: 125 });
+  assert.throws(() => settingsInSI({ gateSpeed: '11' }));
+  assert.throws(() => read('#v=1&scene=chase&units=unknown'));
+  assert.throws(() => read('#v=1&scene=chase&gateSpeed=501'));
+  assert.throws(() => read('#v=1&scene=chase&units=si&gateSpeed=224'));
 });

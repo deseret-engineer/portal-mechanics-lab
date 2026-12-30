@@ -140,8 +140,11 @@ try {
   );
   assert.equal(
     await page.getAttribute('meta[property="og:image"]', 'content'),
-    'https://deseret-engineer.github.io/portal-mechanics-lab/docs/portal-card.png',
+    'https://deseret-engineer.github.io/portal-mechanics-lab/docs/portal-card.png?v=press-ab',
   );
+  const alt = await page.getAttribute('meta[property="og:image:alt"]', 'content');
+  assert.equal(alt, await page.getAttribute('meta[name="twitter:image:alt"]', 'content'));
+  assert.match(alt, /orange portal.*A is compressed.*blue exit.*B has traveled farther/);
   await page.click('#exportGif');
   await page.waitForSelector('#gifPreview:visible');
   await page.click('#gifCancel');

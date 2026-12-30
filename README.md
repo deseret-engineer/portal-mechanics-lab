@@ -43,7 +43,7 @@ The longer chase uses its own grid, initially 20 × 20. Change it under **More s
 
 The browser renders frames in parallel where supported, then compresses them in order. Everything runs locally, including offline. Reopening an unchanged export reuses the last GIF up to 16 MiB. Playback rate, loop length, repeat and end hold carry over. GIF uses 10 ms ticks. Very fast runs sample fewer frames to keep each delay at least 20 ms, preserving the endpoints. A two-frame GIF takes at least 40 ms. The export uses a shared palette and only rewrites changed pixels.
 
-**Copy link** preserves the chosen setup. Links share one [social preview](docs/portal-card.png) because the settings in the URL fragment are read in the browser. Run `node tools/social-card.js` after building to regenerate the image from a Moon simulation with Chromium.
+**Copy link** preserves the chosen setup. Links share one [social preview](docs/portal-card.png) because the settings in the URL fragment are read in the browser. The card shows the original moving press beside A and B at the same instant after crossing. Run `node tools/social-card.js` after building to regenerate it in Chromium.
 
 ## Stitched view
 

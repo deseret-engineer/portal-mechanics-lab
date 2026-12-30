@@ -18,8 +18,8 @@ export const chaseGrid = 20;
 export const rules = {
   A: {
     name: 'Platform',
-    summary: 'Keeps speed, turns at exit',
-    detail: 'Each part keeps its speed in the original platform frame. The exit redirects it.',
+    summary: 'Keeps speed',
+    detail: 'Each part keeps its speed in the original platform frame.',
     color: '#067c69',
   },
   B: {

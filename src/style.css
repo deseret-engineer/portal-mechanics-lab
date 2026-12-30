@@ -1128,6 +1128,10 @@ select,
   font-size: 13px;
   padding-block: 10px 14px;
 }
+#ruleNote strong {
+  color: var(--ink);
+  margin-right: 6px;
+}
 .choices button,
 .value,
 .copy {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { layout } from '../src/drawing.js';
-import { defaults } from '../src/settings.js';
+import { defaults, rules } from '../src/settings.js';
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || '/usr/bin/chromium',
   headless: true,
@@ -71,7 +71,10 @@ try {
   assert.equal(await page.getAttribute('#compare', 'aria-pressed'), 'true');
   assert.equal(await page.evaluate(() => location.hash), '');
   assert.match(await page.innerText('#metrics'), /C · Blue exit/);
+  const descriptions = await page.getAttribute('#scene', 'aria-label');
+  for (const rule of Object.values(rules)) assert.ok(descriptions.includes(rule.summary));
   await option('A');
+  assert.ok((await page.innerText('#ruleNote')).includes(rules.A.summary));
   await page.waitForFunction(() => location.hash === '#v=1&loop=4.8');
   await page.reload();
   await settle();
@@ -164,10 +167,12 @@ try {
   const clock = await page.locator('#clock').textContent();
   await option('B');
   await settle();
+  assert.ok((await page.innerText('#ruleNote')).includes(rules.B.summary));
   assert.equal(await page.locator('#clock').textContent(), clock);
   await click('syncTime');
   await option('C');
   await settle();
+  assert.ok((await page.innerText('#ruleNote')).includes(rules.C.summary));
   assert.equal(await page.locator('#timeline').inputValue(), '0');
   await click('syncTime');
   await option('B');

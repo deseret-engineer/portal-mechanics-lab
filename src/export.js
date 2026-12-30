@@ -1,11 +1,12 @@
 import { cycleMs, frameAt } from './playback.js';
 import { publicLab } from './share.js';
-import { renderScene } from './drawing.js';
+import { renderScene, drawRule } from './drawing.js';
+import { brush } from './art.js';
 import { renderStitched } from './stitched.js';
 import { heatColor, gLabel } from './meters.js';
 import { cellDetail, numberValue } from './insight.js';
 import { geometry } from './geometry.js';
-import { bodies, setups, rules } from './settings.js';
+import { bodies, setups } from './settings.js';
 
 // GIF delays are centiseconds. Many decoders substitute 100 ms for a
 // 0 or 1 tick delay. Thin fast runs uniformly and keep both endpoints.
@@ -44,8 +45,9 @@ function gifComposer(canvas, p, runs, compare, selection, peak) {
   const gutter = side ? (compare ? 164 : 146) : 0;
   const w = main.size.w + gutter;
   const head = 36,
-    linkHeight = 34,
-    top = head + linkHeight;
+    footer = 34;
+  const separateRule = !compare && w < 590;
+  const top = head + (separateRule ? 32 : 0);
   const strip = sensors && !side ? 34 + 34 * cases.length : 0;
   const h =
     top +
@@ -53,7 +55,8 @@ function gifComposer(canvas, p, runs, compare, selection, peak) {
     strip +
     (moon ? 50 : 0) +
     (stitch ? head + stitch.size.h : 0) +
-    (detail ? 140 : 0);
+    (detail ? 140 : 0) +
+    footer;
   const scale = Math.min(2, Math.max(1, 860 / w), Math.sqrt(1500000 / (w * h)));
   canvas.width = Math.round(w * scale);
   canvas.height = Math.round(h * scale);
@@ -69,12 +72,8 @@ function gifComposer(canvas, p, runs, compare, selection, peak) {
     c.fillStyle = color;
     c.fillText(text, x, y, maxWidth);
   }
-  const title =
-    setups[p.scene] +
-    '  ·  ' +
-    bodies[p.object] +
-    '  ·  ' +
-    (compare ? 'A / B / C' : p.rule + ' ' + rules[p.rule][0]);
+  const b = brush(c);
+  const title = setups[p.scene] + '  ·  ' + bodies[p.object] + (compare ? '  ·  A / B / C' : '');
   const relative = geometry(p).relativeSpeed;
   function metersAt(index) {
     const x = side ? main.size.w : 0,
@@ -113,11 +112,12 @@ function gifComposer(canvas, p, runs, compare, selection, peak) {
     const f = runs[p.rule].frames[index];
     c.fillStyle = dark ? '#1b222b' : '#ffffff';
     c.fillRect(0, 0, w, h);
-    c.fillStyle = '#11243c';
-    c.fillRect(0, 0, w, linkHeight);
-    label(publicLab, w / 2, linkHeight / 2, w < 440 ? 11 : 14, '#e0efff', 'center', w - 20);
-    label(title, 12, linkHeight + head / 2, 13, ink, 'left', w - 120);
-    label(f.t.toFixed(f.t < 1 ? 3 : 2) + ' ms', w - 12, linkHeight + head / 2, 12, muted, 'right');
+    label(title, 12, head / 2, 13, ink, 'left', w - 120);
+    if (!compare) {
+      const x = separateRule ? 12 : 34 + Math.ceil(c.measureText(title).width);
+      drawRule(b, p.rule, x, separateRule ? top - 18 : head / 2, w - x - (separateRule ? 12 : 105));
+    }
+    label(f.t.toFixed(f.t < 1 ? 3 : 2) + ' ms', w - 12, head / 2, 12, muted, 'right');
     renderScene(main.target, p, runs, index, compare, selection, main.size);
     c.drawImage(main.target, 0, top, main.size.w, main.size.h);
     if (sensors) metersAt(index);
@@ -160,6 +160,7 @@ function gifComposer(canvas, p, runs, compare, selection, peak) {
       cellDetail(detail.target, p, f, selection, size);
       c.drawImage(detail.target, (w - size.w) / 2, y, size.w, size.h);
     }
+    label(publicLab, w - 12, h - footer / 2, w < 440 ? 11 : 12, muted, 'right', w - 24);
     return c.getImageData(0, 0, canvas.width, canvas.height).data;
   };
 }

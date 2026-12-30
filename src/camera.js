@@ -49,9 +49,9 @@ export function layout(p, w, h, comparison = false, frames = []) {
     panelH = rows ? h / 3 : h;
   const stacked = comparison && !rows;
   const divider = stacked ? panelW : panelW * (rows ? 0.39 : 0.433);
-  const head = comparison ? (rows ? 29 : 39) : 0;
+  const head = comparison ? (rows ? 31 : 39) : 0;
   const cut = stacked ? panelH * 0.389 : panelH;
-  const bottom = comparison ? (rows ? 7 : 36) : 0;
+  const bottom = comparison ? (rows ? 25 : 36) : 0;
   const sourceBox = { x: 0, y: head, w: divider, h: cut - head - (rows ? bottom : 0) };
   const exitBox = {
     x: stacked ? 0 : divider,

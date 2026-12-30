@@ -1,7 +1,6 @@
 import { geometry } from './geometry.js';
-import { surface, material, palette } from './drawing.js';
+import { surface, material, palette, drawRule } from './drawing.js';
 import { brush } from './art.js';
-import { rules } from './settings.js';
 
 // In the solver, x is tangent to the opening and positive z points out of
 // blue. These are the coordinates before either camera rotates the body.
@@ -62,7 +61,7 @@ export function stitchedCamera(p, frame, w, h, comparisonFrames = [frame]) {
   };
 }
 
-function hoop(b, view, p, front, dark) {
+function hoop(b, view, p, front, dark, comparison) {
   const { c, line, dot } = b,
     {
       ox,
@@ -74,7 +73,15 @@ function hoop(b, view, p, front, dark) {
   if (oy + depth < 25 || oy - depth > h - 19 || ox + half < 0 || ox - half > w) {
     if (front) {
       const dir = oy < 25 ? '↑' : oy > h - 19 ? '↓' : ox < 0 ? '←' : '→';
-      b.text('Opening  ' + dir, w / 2, h - 13, 11, dark ? '#bed2e4' : '#445975', 550, 'center');
+      b.text(
+        'Opening  ' + dir,
+        comparison ? 12 : w / 2,
+        h - 13,
+        11,
+        dark ? '#bed2e4' : '#445975',
+        550,
+        comparison ? 'left' : 'center',
+      );
     }
     return;
   }
@@ -131,11 +138,11 @@ export function renderStitched(canvas, p, runs, index, comparison, selection, si
     b.clip(rect);
     if (p.grid) b.grid(rect, 22);
     else b.box(0, 0, W, H, dark ? '#11171e' : '#f7f9fb');
-    hoop(b, view, p, false, dark);
+    hoop(b, view, p, false, dark, comparison);
     material(b, view, p, f, null, colors, null, selection);
-    hoop(b, view, p, true, dark);
+    hoop(b, view, p, true, dark, comparison);
     if (comparison) {
-      b.text(id + ' · ' + rules[id][0], 14, 17, 12, ink, 650);
+      drawRule(b, id, 9, 19, W - 18);
     } else {
       b.dot(18, 18, 3.6, p.orange);
       b.text('Entrance', 28, 18, 11, ink, 600);
@@ -143,7 +150,15 @@ export function renderStitched(canvas, p, runs, index, comparison, selection, si
       b.text('Exit', 108, 18, 11, ink, 600);
       b.scaleMark(view.k, 16, H - 16, dark);
     }
-    b.text(Math.round(f.fraction * 100) + '% through', W - 14, 18, 11, ink, 600, 'right');
+    b.text(
+      Math.round(f.fraction * 100) + '% through',
+      W - 14,
+      comparison ? H - 13 : 18,
+      11,
+      ink,
+      600,
+      'right',
+    );
     if (col) {
       if (stacked) b.line(0, 0.5, W, 0.5, dark ? '#354050' : '#dae2ec');
       else b.line(0.5, 0, 0.5, H, dark ? '#354050' : '#dae2ec');

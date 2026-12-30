@@ -13,12 +13,26 @@ export const setups = {
   moon: 'Moon portal',
 };
 export const rules = {
-  A: ['Platform', 'Keep the velocity vector measured from the original platform.'],
-  B: [
-    'Object',
-    'Rotate the object’s motion with the portals, preserving relative velocities within the object.',
-  ],
-  C: ['Blue exit', 'Start at rest relative to the blue portal, even when it moves.'],
+  A: {
+    name: 'Platform',
+    summary: 'Keeps speed and direction',
+    detail: 'Each part keeps its speed and direction as seen from the original platform.',
+    color: '#067c69',
+  },
+  B: {
+    name: 'Object',
+    summary: 'Parts keep their relative motion',
+    detail:
+      'The exit turns the motion of the object. Its parts keep moving the same way relative to each other.',
+    color: '#145ce0',
+  },
+  C: {
+    name: 'Blue exit',
+    summary: 'Moves with the exit',
+    detail:
+      'Each part starts at rest relative to the blue portal. If the exit moves, the part moves with it.',
+    color: '#8549bf',
+  },
 };
 // Label, unit, default, minimum, maximum, increment
 export const controls = {

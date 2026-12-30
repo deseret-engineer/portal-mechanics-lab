@@ -27,7 +27,7 @@ These rules apply at transfer. Bonds, collisions, gravity and air can change vel
 
 ## Export and share
 
-**Export GIF** shows an animated preview of the full simulation from the first frame, even when paused. Right-click or press and hold the image to copy or save it. **Save GIF** preserves the animation in browsers that copy a single frame. Every frame includes the public site address. It includes the current case or comparison, zoom, theme, tracking, Moon and sensor readouts, and Stitched view when open. The settings panel, transport controls and measurements graph stay out of the animation. The player returns to its previous position after export or cancellation.
+**Export GIF** shows an animated preview of the full simulation from the first frame, even when paused. Right-click or press and hold the image to copy or save it. **Save GIF** preserves the animation in browsers that copy a single frame. Each case label includes a short explanation. The site address appears at the bottom right on a footer that matches the theme. The GIF includes the current case or comparison, zoom, theme, tracking, Moon and sensor readouts, and Stitched view when open. The settings panel, transport controls and measurements graph stay out of the animation. The player returns to its previous position after export or cancellation.
 
 The browser encodes locally, including offline. Playback rate, loop length, repeat and end hold carry over. GIF uses 10 ms ticks. Very fast runs sample fewer frames to keep each delay at least 20 ms, preserving the endpoints. A two-frame GIF takes at least 40 ms. The export uses a shared palette and only rewrites changed pixels.
 

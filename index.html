@@ -1158,6 +1158,10 @@ select,
   font-size: 13px;
   padding-block: 10px 14px;
 }
+#ruleNote strong {
+  color: var(--ink);
+  margin-right: 6px;
+}
 .choices button,
 .value,
 .copy {
@@ -2195,9 +2199,9 @@ input[type='range'] {
       <div class="copy">
         <h3>At the crossing</h3>
         <p>
-          <b>A · Platform</b> keeps velocity in the original room. <b>B · Object</b> rotates the
-          approach motion and preserves internal relative velocities. <b>C · Blue exit</b> sets
-          velocity equal to blue’s.
+          <b>A · Platform</b> keeps speed and direction as seen from the original platform.
+          <b>B · Object</b> turns motion through the portals. Parts keep their relative motion.
+          <b>C · Blue exit</b> moves with the exit.
         </p>
         <p>
           Only the lit segment transfers particles. The end caps block them. Outside the caps, a
@@ -2291,12 +2295,26 @@ const setups = {
   moon: 'Moon portal',
 };
 const rules = {
-  A: ['Platform', 'Keep the velocity vector measured from the original platform.'],
-  B: [
-    'Object',
-    'Rotate the object’s motion with the portals, preserving relative velocities within the object.',
-  ],
-  C: ['Blue exit', 'Start at rest relative to the blue portal, even when it moves.'],
+  A: {
+    name: 'Platform',
+    summary: 'Keeps speed and direction',
+    detail: 'Each part keeps its speed and direction as seen from the original platform.',
+    color: '#067c69',
+  },
+  B: {
+    name: 'Object',
+    summary: 'Parts keep their relative motion',
+    detail:
+      'The exit turns the motion of the object. Its parts keep moving the same way relative to each other.',
+    color: '#145ce0',
+  },
+  C: {
+    name: 'Blue exit',
+    summary: 'Moves with the exit',
+    detail:
+      'Each part starts at rest relative to the blue portal. If the exit moves, the part moves with it.',
+    color: '#8549bf',
+  },
 };
 // Label, unit, default, minimum, maximum, increment
 const controls = {
@@ -2953,9 +2971,9 @@ function layout(p, w, h, comparison = false, frames = []) {
     panelH = rows ? h / 3 : h;
   const stacked = comparison && !rows;
   const divider = stacked ? panelW : panelW * (rows ? 0.39 : 0.433);
-  const head = comparison ? (rows ? 29 : 39) : 0;
+  const head = comparison ? (rows ? 31 : 39) : 0;
   const cut = stacked ? panelH * 0.389 : panelH;
-  const bottom = comparison ? (rows ? 7 : 36) : 0;
+  const bottom = comparison ? (rows ? 25 : 36) : 0;
   const sourceBox = { x: 0, y: head, w: divider, h: cut - head - (rows ? bottom : 0) };
   const exitBox = {
     x: stacked ? 0 : divider,
@@ -3114,12 +3132,12 @@ function brush(c) {
     c.fillStyle = fill;
     c.fill();
   }
-  function text(label, x, y, size = 12, color = '#425772', weight = 600, align = 'left') {
+  function text(label, x, y, size = 12, color = '#425772', weight = 600, align = 'left', maxWidth) {
     c.textBaseline = 'middle';
     c.textAlign = align;
     c.fillStyle = color;
     c.font = weight + ' ' + size + 'px system-ui,sans-serif';
-    c.fillText(label, x, y);
+    c.fillText(label, x, y, maxWidth);
   }
   function arrow(x, y, dx, dy, color) {
     const len = Math.hypot(dx, dy);
@@ -3484,6 +3502,7 @@ function paintTerrain(b, rect, surfaceY, seed) {
     line(px - r * 0.7, py + r * 0.25, px + r * 0.7, py + r * 0.25, '#d5e3f7ac', 0.7);
   }
 }
+
 
 
 
@@ -4260,6 +4279,29 @@ function hitList(count) {
     result: () => hitBuffer.subarray(0, length),
   };
 }
+// Use the same badge and short rule for the live panels and exported frames.
+function drawRule(b, id, x, y, width) {
+  const { name, summary, color } = rules[id];
+  const ink = isNight() ? '#d9e3ee' : '#1e354f';
+  const muted = isNight() ? '#adbfce' : '#516884';
+  const wrap = width < 240;
+  const left = x + 27;
+  b.box(x, y - 10, 20, 20, color, 5);
+  b.text(id, x + 10, y, 12, 'white', 740, 'center');
+  b.text(name, left, wrap ? y - 8 : y, wrap ? 12 : 13, ink, 670);
+  const start = wrap ? left : left + Math.ceil(b.c.measureText(name).width) + 9;
+  b.text(
+    summary,
+    start,
+    wrap ? y + 8 : y,
+    width < 270 ? 11 : 12,
+    muted,
+    500,
+    'left',
+    x + width - start,
+  );
+}
+
 function renderScene(canvas, p, runs, index, compare, selection, size) {
   const { ctx: c, w, h } = surface(canvas, size);
   const b = brush(c),
@@ -4271,8 +4313,7 @@ function renderScene(canvas, p, runs, index, compare, selection, size) {
   const colors = palette(p),
     hits = compare ? null : hitList(frames[0].data.length / 4),
     moon = p.scene === 'moon';
-  const labels = { A: 'Platform', B: 'Object', C: 'Blue exit' },
-    ink = isNight() ? '#d9e3ee' : '#1e354f';
+  const ink = isNight() ? '#d9e3ee' : '#1e354f';
   const pad = compact ? 10 : 17;
   const speed = (f) => (moon ? f.localSpeed : f.speed);
   function tag(x, label, color, dark) {
@@ -4330,35 +4371,21 @@ function renderScene(canvas, p, runs, index, compare, selection, size) {
           ? '0%'
           : Math.max(1, Math.min(99, Math.round(f.fraction * 100))) + '%';
     if (compare) {
-      const color = ['#067c69', '#145ce0', '#8549bf'][j],
-        y = rows ? 14 : 19;
-      box(9, y - 10, 20, 20, color, 5);
-      text(id, 19, y, 12, 'white', 740, 'center');
-      text(labels[id], 36, y, rows ? 12 : 13, ink, 670);
-      if (rows)
-        text(
-          status + ' through',
-          W * 0.52,
-          y,
-          11,
-          isNight() ? '#adbfce' : '#516884',
-          550,
-          'center',
-        );
-      else
-        text(status + ' through', W - 12, y, 11, isNight() ? '#adbfce' : '#516884', 550, 'right');
+      drawRule(b, id, 9, S.y / 2, W - 18);
+      const y = H - (rows ? 13 : 18);
+      text(status + ' through', 12, y, 11, isNight() ? '#adbfce' : '#516884', 550);
       text(
         f.fraction > 0 ? speed(f).toFixed(1) + ' m/s' : 'Approaching',
-        rows ? W - 12 : W / 2,
-        rows ? y : H - 18,
-        rows ? 11 : 14,
+        W - 12,
+        y,
+        rows ? 12 : 14,
         ink,
         680,
-        rows ? 'right' : 'center',
+        'right',
       );
       if (stacked) line(W - 0.5, 0, W - 0.5, H, isNight() ? '#344354' : '#ccd8e5');
       if (rows) line(0, H - 1, W, H - 1, isNight() ? '#344354' : '#ccd8e5');
-      line(0, H - 2, W * f.fraction, H - 2, color, 2.5);
+      line(0, H - 2, W * f.fraction, H - 2, rules[id].color, 2.5);
     } else {
       tag(pad, moon ? 'Earth' : p.scene === 'floor' ? 'Floor launch' : 'Entrance', p.orange);
       tag(
@@ -4398,7 +4425,6 @@ function renderScene(canvas, p, runs, index, compare, selection, size) {
   });
   return hits ? hits.result() : [];
 }
-
 
 
 
@@ -4463,7 +4489,7 @@ function stitchedCamera(p, frame, w, h, comparisonFrames = [frame]) {
   };
 }
 
-function hoop(b, view, p, front, dark) {
+function hoop(b, view, p, front, dark, comparison) {
   const { c, line, dot } = b,
     {
       ox,
@@ -4475,7 +4501,15 @@ function hoop(b, view, p, front, dark) {
   if (oy + depth < 25 || oy - depth > h - 19 || ox + half < 0 || ox - half > w) {
     if (front) {
       const dir = oy < 25 ? '↑' : oy > h - 19 ? '↓' : ox < 0 ? '←' : '→';
-      b.text('Opening  ' + dir, w / 2, h - 13, 11, dark ? '#bed2e4' : '#445975', 550, 'center');
+      b.text(
+        'Opening  ' + dir,
+        comparison ? 12 : w / 2,
+        h - 13,
+        11,
+        dark ? '#bed2e4' : '#445975',
+        550,
+        comparison ? 'left' : 'center',
+      );
     }
     return;
   }
@@ -4532,11 +4566,11 @@ function renderStitched(canvas, p, runs, index, comparison, selection, size) {
     b.clip(rect);
     if (p.grid) b.grid(rect, 22);
     else b.box(0, 0, W, H, dark ? '#11171e' : '#f7f9fb');
-    hoop(b, view, p, false, dark);
+    hoop(b, view, p, false, dark, comparison);
     material(b, view, p, f, null, colors, null, selection);
-    hoop(b, view, p, true, dark);
+    hoop(b, view, p, true, dark, comparison);
     if (comparison) {
-      b.text(id + ' · ' + rules[id][0], 14, 17, 12, ink, 650);
+      drawRule(b, id, 9, 19, W - 18);
     } else {
       b.dot(18, 18, 3.6, p.orange);
       b.text('Entrance', 28, 18, 11, ink, 600);
@@ -4544,7 +4578,15 @@ function renderStitched(canvas, p, runs, index, comparison, selection, size) {
       b.text('Exit', 108, 18, 11, ink, 600);
       b.scaleMark(view.k, 16, H - 16, dark);
     }
-    b.text(Math.round(f.fraction * 100) + '% through', W - 14, 18, 11, ink, 600, 'right');
+    b.text(
+      Math.round(f.fraction * 100) + '% through',
+      W - 14,
+      comparison ? H - 13 : 18,
+      11,
+      ink,
+      600,
+      'right',
+    );
     if (col) {
       if (stacked) b.line(0, 0.5, W, 0.5, dark ? '#354050' : '#dae2ec');
       else b.line(0.5, 0, 0.5, H, dark ? '#354050' : '#dae2ec');
@@ -5073,6 +5115,7 @@ function frameAt(timing, rate, position) {
 
 
 
+
 // GIF delays are centiseconds. Many decoders substitute 100 ms for a
 // 0 or 1 tick delay. Thin fast runs uniformly and keep both endpoints.
 function gifTimeline(p, timing, rate) {
@@ -5110,8 +5153,9 @@ function gifComposer(canvas, p, runs, compare, selection, peak) {
   const gutter = side ? (compare ? 164 : 146) : 0;
   const w = main.size.w + gutter;
   const head = 36,
-    linkHeight = 34,
-    top = head + linkHeight;
+    footer = 34;
+  const separateRule = !compare && w < 590;
+  const top = head + (separateRule ? 32 : 0);
   const strip = sensors && !side ? 34 + 34 * cases.length : 0;
   const h =
     top +
@@ -5119,7 +5163,8 @@ function gifComposer(canvas, p, runs, compare, selection, peak) {
     strip +
     (moon ? 50 : 0) +
     (stitch ? head + stitch.size.h : 0) +
-    (detail ? 140 : 0);
+    (detail ? 140 : 0) +
+    footer;
   const scale = Math.min(2, Math.max(1, 860 / w), Math.sqrt(1500000 / (w * h)));
   canvas.width = Math.round(w * scale);
   canvas.height = Math.round(h * scale);
@@ -5135,12 +5180,8 @@ function gifComposer(canvas, p, runs, compare, selection, peak) {
     c.fillStyle = color;
     c.fillText(text, x, y, maxWidth);
   }
-  const title =
-    setups[p.scene] +
-    '  ·  ' +
-    bodies[p.object] +
-    '  ·  ' +
-    (compare ? 'A / B / C' : p.rule + ' ' + rules[p.rule][0]);
+  const b = brush(c);
+  const title = setups[p.scene] + '  ·  ' + bodies[p.object] + (compare ? '  ·  A / B / C' : '');
   const relative = geometry(p).relativeSpeed;
   function metersAt(index) {
     const x = side ? main.size.w : 0,
@@ -5179,11 +5220,12 @@ function gifComposer(canvas, p, runs, compare, selection, peak) {
     const f = runs[p.rule].frames[index];
     c.fillStyle = dark ? '#1b222b' : '#ffffff';
     c.fillRect(0, 0, w, h);
-    c.fillStyle = '#11243c';
-    c.fillRect(0, 0, w, linkHeight);
-    label(publicLab, w / 2, linkHeight / 2, w < 440 ? 11 : 14, '#e0efff', 'center', w - 20);
-    label(title, 12, linkHeight + head / 2, 13, ink, 'left', w - 120);
-    label(f.t.toFixed(f.t < 1 ? 3 : 2) + ' ms', w - 12, linkHeight + head / 2, 12, muted, 'right');
+    label(title, 12, head / 2, 13, ink, 'left', w - 120);
+    if (!compare) {
+      const x = separateRule ? 12 : 34 + Math.ceil(c.measureText(title).width);
+      drawRule(b, p.rule, x, separateRule ? top - 18 : head / 2, w - x - (separateRule ? 12 : 105));
+    }
+    label(f.t.toFixed(f.t < 1 ? 3 : 2) + ' ms', w - 12, head / 2, 12, muted, 'right');
     renderScene(main.target, p, runs, index, compare, selection, main.size);
     c.drawImage(main.target, 0, top, main.size.w, main.size.h);
     if (sensors) metersAt(index);
@@ -5226,6 +5268,7 @@ function gifComposer(canvas, p, runs, compare, selection, peak) {
       cellDetail(detail.target, p, f, selection, size);
       c.drawImage(detail.target, (w - size.w) / 2, y, size.w, size.h);
     }
+    label(publicLab, w - 12, h - footer / 2, w < 440 ? 11 : 12, muted, 'right', w - 24);
     return c.getImageData(0, 0, canvas.width, canvas.height).data;
   };
 }
@@ -5733,22 +5776,24 @@ function choose(key, value) {
   recalculate(playing, settings.syncTime ? timing.timeAt(cursor) : 0);
 }
 function choices(parent, key, options) {
-  for (const [id, name] of Object.entries(options)) {
+  for (const [id, option] of Object.entries(options)) {
     const button = document.createElement('button');
     button.dataset.key = key;
     button.dataset.id = id;
     button.innerHTML =
-      key === 'rule' ? '<b>' + id + '</b>' + name[0] : icon(id, key === 'object' ? 24 : 17) + name;
+      key === 'rule'
+        ? '<b>' + id + '</b>' + option.name
+        : icon(id, key === 'object' ? 24 : 17) + option;
     button.title =
       key === 'rule'
-        ? name[1]
+        ? option.detail
         : {
             sensor: 'Stick of spring accelerometers',
             tube: 'Hollow square tube',
             can: 'Empty soda can',
             solid: 'Solid square',
             sand: 'Loose sand pile',
-          }[id] || name;
+          }[id] || option;
     button.onclick = () => choose(key, id);
     parent.append(button);
   }
@@ -5845,9 +5890,20 @@ function sync() {
     numberValue(axes.blueY) +
     ') m/s (right, up)';
   $('blueVelocity').textContent = numberValue(axes.relativeSpeed) + ' m/s';
-  $('ruleNote').textContent = comparing
-    ? 'Shared clock and scale. Select a panel to inspect its case.'
-    : rules[settings.rule][1];
+  if (comparing) {
+    $('ruleNote').textContent = 'Same time and scale. Select a case for details.';
+  } else {
+    const rule = rules[settings.rule];
+    const label = document.createElement('strong');
+    label.textContent = settings.rule + ' · ' + rule.name;
+    $('ruleNote').replaceChildren(label, '  ' + rule.summary);
+  }
+  $('scene').setAttribute(
+    'aria-label',
+    activeIds()
+      .map((id) => id + ' ' + rules[id].name + '. ' + rules[id].summary + '.')
+      .join(' ') + (comparing ? ' Select a case for details.' : ' Select a particle to follow it.'),
+  );
   $('track').hidden = comparing || settings.object === 'sensor';
   $('basic').replaceChildren();
   for (const key of ['speed', 'angle', 'slide', 'opening', 'loop'])
@@ -6028,9 +6084,13 @@ function render() {
   if (comparing) {
     $('why').textContent = sensor
       ? 'Select a sensor to compare axial loads.'
-      : 'A keeps platform velocity. B rotates motion. C matches blue.';
+      : 'Each rule applies at crossing. Forces can change motion afterward.';
     for (const id of allRules)
-      stat(id + ' · ' + rules[id][0], measure(runs[id].frames[i], metric, cell), traces[metric][1]);
+      stat(
+        id + ' · ' + rules[id].name,
+        measure(runs[id].frames[i], metric, cell),
+        traces[metric][1],
+      );
   } else {
     const why = explain(settings, f, i === end(), cell);
     if ($('why').textContent !== why) $('why').textContent = why;

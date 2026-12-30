@@ -78,6 +78,18 @@ try {
           canvas.height = image.displayHeight;
           c.drawImage(image, 0, 0);
           const d = c.getImageData(0, 0, canvas.width, canvas.height).data;
+          // At desktop width the footer should match the title bar, with ink only on the right.
+          const { width, height } = canvas;
+          let rightmost = 0;
+          for (let y = height - 30; y < height - 4; y++) {
+            for (let x = 0; x < width; x++) {
+              const i = 4 * (y * width + x);
+              if (Math.abs(d[i] - d[0]) < 30) continue;
+              if (x < width / 2) throw Error('Unexpected color or text in the left footer');
+              rightmost = Math.max(rightmost, x);
+            }
+          }
+          if (rightmost < width - 20) throw Error('Missing right-aligned GIF footer');
           // Count orange and blue pixels above and below the stitched title.
           for (const [lo, hi] of [
             [0, 0.61],

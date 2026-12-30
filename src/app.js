@@ -375,22 +375,24 @@ function choose(key, value) {
   recalculate(playing, settings.syncTime ? timing.timeAt(cursor) : 0);
 }
 function choices(parent, key, options) {
-  for (const [id, name] of Object.entries(options)) {
+  for (const [id, option] of Object.entries(options)) {
     const button = document.createElement('button');
     button.dataset.key = key;
     button.dataset.id = id;
     button.innerHTML =
-      key === 'rule' ? '<b>' + id + '</b>' + name[0] : icon(id, key === 'object' ? 24 : 17) + name;
+      key === 'rule'
+        ? '<b>' + id + '</b>' + option.name
+        : icon(id, key === 'object' ? 24 : 17) + option;
     button.title =
       key === 'rule'
-        ? name[1]
+        ? option.detail
         : {
             sensor: 'Stick of spring accelerometers',
             tube: 'Hollow square tube',
             can: 'Empty soda can',
             solid: 'Solid square',
             sand: 'Loose sand pile',
-          }[id] || name;
+          }[id] || option;
     button.onclick = () => choose(key, id);
     parent.append(button);
   }
@@ -487,9 +489,20 @@ function sync() {
     numberValue(axes.blueY) +
     ') m/s (right, up)';
   $('blueVelocity').textContent = numberValue(axes.relativeSpeed) + ' m/s';
-  $('ruleNote').textContent = comparing
-    ? 'Shared clock and scale. Select a panel to inspect its case.'
-    : rules[settings.rule][1];
+  if (comparing) {
+    $('ruleNote').textContent = 'Same time and scale. Select a case for details.';
+  } else {
+    const rule = rules[settings.rule];
+    const label = document.createElement('strong');
+    label.textContent = settings.rule + ' · ' + rule.name;
+    $('ruleNote').replaceChildren(label, '  ' + rule.summary);
+  }
+  $('scene').setAttribute(
+    'aria-label',
+    activeIds()
+      .map((id) => id + ' ' + rules[id].name + '. ' + rules[id].summary + '.')
+      .join(' ') + (comparing ? ' Select a case for details.' : ' Select a particle to follow it.'),
+  );
   $('track').hidden = comparing || settings.object === 'sensor';
   $('basic').replaceChildren();
   for (const key of ['speed', 'angle', 'slide', 'opening', 'loop'])
@@ -670,9 +683,13 @@ function render() {
   if (comparing) {
     $('why').textContent = sensor
       ? 'Select a sensor to compare axial loads.'
-      : 'A keeps platform velocity. B rotates motion. C matches blue.';
+      : 'Each rule applies at crossing. Forces can change motion afterward.';
     for (const id of allRules)
-      stat(id + ' · ' + rules[id][0], measure(runs[id].frames[i], metric, cell), traces[metric][1]);
+      stat(
+        id + ' · ' + rules[id].name,
+        measure(runs[id].frames[i], metric, cell),
+        traces[metric][1],
+      );
   } else {
     const why = explain(settings, f, i === end(), cell);
     if ($('why').textContent !== why) $('why').textContent = why;

@@ -1,4 +1,5 @@
 import { geometry, jetWidth, jetSpeed } from './geometry.js';
+import { rules } from './settings.js';
 
 import { layout, envelope } from './camera.js';
 import { brush, stick, lunarScene } from './art.js';
@@ -773,6 +774,29 @@ function hitList(count) {
     result: () => hitBuffer.subarray(0, length),
   };
 }
+// Use the same badge and short rule for the live panels and exported frames.
+export function drawRule(b, id, x, y, width) {
+  const { name, summary, color } = rules[id];
+  const ink = isNight() ? '#d9e3ee' : '#1e354f';
+  const muted = isNight() ? '#adbfce' : '#516884';
+  const wrap = width < 240;
+  const left = x + 27;
+  b.box(x, y - 10, 20, 20, color, 5);
+  b.text(id, x + 10, y, 12, 'white', 740, 'center');
+  b.text(name, left, wrap ? y - 8 : y, wrap ? 12 : 13, ink, 670);
+  const start = wrap ? left : left + Math.ceil(b.c.measureText(name).width) + 9;
+  b.text(
+    summary,
+    start,
+    wrap ? y + 8 : y,
+    width < 270 ? 11 : 12,
+    muted,
+    500,
+    'left',
+    x + width - start,
+  );
+}
+
 export function renderScene(canvas, p, runs, index, compare, selection, size) {
   const { ctx: c, w, h } = surface(canvas, size);
   const b = brush(c),
@@ -784,8 +808,7 @@ export function renderScene(canvas, p, runs, index, compare, selection, size) {
   const colors = palette(p),
     hits = compare ? null : hitList(frames[0].data.length / 4),
     moon = p.scene === 'moon';
-  const labels = { A: 'Platform', B: 'Object', C: 'Blue exit' },
-    ink = isNight() ? '#d9e3ee' : '#1e354f';
+  const ink = isNight() ? '#d9e3ee' : '#1e354f';
   const pad = compact ? 10 : 17;
   const speed = (f) => (moon ? f.localSpeed : f.speed);
   function tag(x, label, color, dark) {
@@ -843,35 +866,21 @@ export function renderScene(canvas, p, runs, index, compare, selection, size) {
           ? '0%'
           : Math.max(1, Math.min(99, Math.round(f.fraction * 100))) + '%';
     if (compare) {
-      const color = ['#067c69', '#145ce0', '#8549bf'][j],
-        y = rows ? 14 : 19;
-      box(9, y - 10, 20, 20, color, 5);
-      text(id, 19, y, 12, 'white', 740, 'center');
-      text(labels[id], 36, y, rows ? 12 : 13, ink, 670);
-      if (rows)
-        text(
-          status + ' through',
-          W * 0.52,
-          y,
-          11,
-          isNight() ? '#adbfce' : '#516884',
-          550,
-          'center',
-        );
-      else
-        text(status + ' through', W - 12, y, 11, isNight() ? '#adbfce' : '#516884', 550, 'right');
+      drawRule(b, id, 9, S.y / 2, W - 18);
+      const y = H - (rows ? 13 : 18);
+      text(status + ' through', 12, y, 11, isNight() ? '#adbfce' : '#516884', 550);
       text(
         f.fraction > 0 ? speed(f).toFixed(1) + ' m/s' : 'Approaching',
-        rows ? W - 12 : W / 2,
-        rows ? y : H - 18,
-        rows ? 11 : 14,
+        W - 12,
+        y,
+        rows ? 12 : 14,
         ink,
         680,
-        rows ? 'right' : 'center',
+        'right',
       );
       if (stacked) line(W - 0.5, 0, W - 0.5, H, isNight() ? '#344354' : '#ccd8e5');
       if (rows) line(0, H - 1, W, H - 1, isNight() ? '#344354' : '#ccd8e5');
-      line(0, H - 2, W * f.fraction, H - 2, color, 2.5);
+      line(0, H - 2, W * f.fraction, H - 2, rules[id].color, 2.5);
     } else {
       tag(pad, moon ? 'Earth' : p.scene === 'floor' ? 'Floor launch' : 'Entrance', p.orange);
       tag(

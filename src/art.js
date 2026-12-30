@@ -44,12 +44,12 @@ export function brush(c) {
     c.fillStyle = fill;
     c.fill();
   }
-  function text(label, x, y, size = 12, color = '#425772', weight = 600, align = 'left') {
+  function text(label, x, y, size = 12, color = '#425772', weight = 600, align = 'left', maxWidth) {
     c.textBaseline = 'middle';
     c.textAlign = align;
     c.fillStyle = color;
     c.font = weight + ' ' + size + 'px system-ui,sans-serif';
-    c.fillText(label, x, y);
+    c.fillText(label, x, y, maxWidth);
   }
   function arrow(x, y, dx, dy, color) {
     const len = Math.hypot(dx, dy);
